@@ -114,10 +114,9 @@
   .err-box{background:var(--red-2);color:var(--red);padding:8px 10px;border-radius:8px;font-size:13px;margin-top:8px}
   /* Resumen, secciones plegables y registro rápido */
   .resumen h2{text-transform:none;letter-spacing:0;font-size:19px;margin-bottom:8px}
-  .frases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:15px;line-height:1.45}
-  .frases li{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:8px;background:#fafaf6}
-  .frases li.warn{background:var(--amber-2)} .frases li.bad{background:var(--red-2)}
-  .frases .ic{width:1.5em;flex:none;text-align:center}
+  .frases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.45}
+  .frases li{padding:6px 0 6px 12px;border-left:3px solid var(--line)}
+  .frases li.warn{border-left-color:var(--amber)} .frases li.bad{border-left-color:var(--red)}
   .frases a{color:var(--green);font-weight:600}
   .resumen .status{font-size:11px;opacity:.85}
   .resumen .status .chip{padding:1px 7px}
@@ -169,7 +168,7 @@
 <body>
 <header>
   <h1>Planificador Lircay — labores, clima y presupuesto</h1>
-  <p>Para planificar las labores de la semana, anotar lo que se hizo (y por qué no se hizo lo que faltó) y ver cómo va el presupuesto.</p>
+  <p>Planificación semanal de labores, registro de avance en terreno y seguimiento del presupuesto de la temporada.</p>
 </header>
 
 <main>
@@ -229,29 +228,29 @@
 
   <!-- Pestañas: operación / control de gestión / seguimiento -->
   <nav class="tabs" id="tabs" role="tablist">
-    <button type="button" role="tab" data-tab="plan">📅 Semana</button>
-    <button type="button" role="tab" data-tab="ppto">💰 Presupuesto</button>
+    <button type="button" role="tab" data-tab="plan">Semana</button>
+    <button type="button" role="tab" data-tab="ppto">Presupuesto</button>
     <button type="button" role="tab" data-tab="pend" id="tabPend">Pendientes</button>
   </nav>
 
   <div id="tab-plan" class="tabpane">
   <!-- Registro rápido -->
   <section class="panel">
-    <h2>✍️ Anotar lo que se hizo</h2>
-    <p class="note" style="margin-top:-4px">Elige el día y toca cuánto se avanzó en cada labor (✓ = terminada). Si algo no se hizo o cambia de fecha, la app te pregunta por qué y lo guarda en el libro de campo.</p>
+    <h2>Registro de avance diario</h2>
+    <p class="note" style="margin-top:-4px">Selecciona el día y registra el avance de cada labor (✓ = terminada). Si una labor no se realizó o cambia de fecha, se pide el motivo y queda en el libro de campo.</p>
     <div class="dias" id="rapDias"></div>
     <div id="rapido"></div>
   </section>
 
   <!-- Tablero semanal -->
   <section>
-    <h2>📅 Calendario de la semana</h2>
+    <h2>Calendario de la semana</h2>
     <div class="board" id="board"></div>
   </section>
 
   <!-- Indicadores de cumplimiento -->
   <section class="panel">
-    <h2>📊 ¿Cuánto se cumplió?</h2>
+    <h2>Cumplimiento del plan</h2>
     <div id="semChart" class="chart"></div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0 8px">
       <label class="note" style="display:flex;flex-direction:column;gap:3px">Mirar
@@ -269,7 +268,7 @@
 
   <!-- Riego -->
   <section class="panel">
-    <h2>💧 Riego de la semana</h2>
+    <h2>Riego de la semana</h2>
     <div id="riego"></div>
     <details class="fold-mini">
       <summary>Ajustar el cálculo (coeficiente del cultivo y eficiencia del riego)</summary>
@@ -332,17 +331,17 @@
   <div id="tab-ppto" class="tabpane" hidden>
   <!-- Presupuesto de temporada y proyección de cierre -->
   <section class="panel">
-    <h2>💰 ¿Cómo va el presupuesto de la temporada? <span class="note" id="monTit"></span></h2>
+    <h2>Resumen del presupuesto de la temporada <span class="note" id="monTit"></span></h2>
     <p class="note" id="pptoInfo"></p>
     <ul class="frases" id="pptoFrases" style="margin-bottom:12px"></ul>
     <div id="cierre"></div>
     <div class="grid2">
       <div>
-        <h3 class="sub">¿Cómo va el gasto, sumando mes a mes?</h3>
+        <h3 class="sub">Gasto acumulado: presupuesto y gasto esperado</h3>
         <div id="pptoChart" class="chart"></div>
       </div>
       <div>
-        <h3 class="sub" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;align-items:center">¿Dónde se gastaría de más o de menos?
+        <h3 class="sub" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;align-items:center">Diferencia esperada al cierre
           <select id="desvVer" class="small-sel"><option value="grupo">por grupo</option><option value="cuenta">las 10 cuentas con más diferencia</option></select></h3>
         <div id="desvChart" class="chart"></div>
       </div>
@@ -723,36 +722,36 @@ function renderKPIs(){
   const campos = new Set(sem.map(l => l.campo)).size;
   const F = [];   // [icono, texto, clase]
   const esta = hoyS >= iso(weekStart) && hoyS <= iso(fin);
-  document.getElementById('resTit').textContent = esta ? `¿Cómo va esta semana? (${rango})` : `¿Cómo va la semana del ${rango}?`;
-  F.push(['📅', sem.length ? `Hay <b>${sem.length} labor${sem.length>1?'es':''}</b> programada${sem.length>1?'s':''}${campos > 1 ? ` en ${campos} campos` : ''}.` : 'No hay labores programadas.']);
+  document.getElementById('resTit').textContent = esta ? `Resumen de la semana (${rango})` : `Resumen de la semana del ${rango}`;
+  F.push(['', sem.length ? `Hay <b>${sem.length} labor${sem.length>1?'es':''}</b> programada${sem.length>1?'s':''}${campos > 1 ? ` en ${campos} campos` : ''}.` : 'No hay labores programadas.']);
   if(sem.length){
-    if(!venc.length) F.push(['⏳', `La semana todavía no empieza: el avance se empieza a medir desde el ${diaTxt(sem.map(l => l.fecha).sort()[0])}.`]);
+    if(!venc.length) F.push(['', `La semana aún no comienza; el avance se mide a partir del ${diaTxt(sem.map(l => l.fecha).sort()[0])}.`]);
     else {
       const pct = av.avanceVenc, ok = meta ? pct >= meta : null;
-      F.push([ok === false ? '🟠' : '✅', `De las <b>${venc.length}</b> labores que tocaban hasta hoy, <b>${hechas}</b> ${hechas === 1 ? 'está hecha' : 'están hechas'}. Avance: <b>${fmtNum(pct,0)}%</b>${meta ? ` (meta ${fmtNum(meta,0)}%: ${ok ? 'vamos bien' : 'vamos atrasados'})` : ''}.`, ok === false ? 'warn' : '']);
+      F.push(['', `De las <b>${venc.length}</b> labores programadas a la fecha, <b>${hechas}</b> ${hechas === 1 ? 'está hecha' : 'están hechas'}. Avance: <b>${fmtNum(pct,0)}%</b>${meta ? ` (meta ${fmtNum(meta,0)}%: ${ok ? 'cumplida' : 'bajo la meta'})` : ''}.`, ok === false ? 'warn' : '']);
     }
-    if(atrasadas.length) F.push(['📝', `Hay <b>${atrasadas.length}</b> labor${atrasadas.length>1?'es':''} con fecha pasada sin anotar. <a href="#" onclick="event.preventDefault();rapDia='${atrasadas[0].fecha}';renderRapido();document.getElementById('rapido').scrollIntoView({behavior:'smooth',block:'center'})">Anotar ahora</a>`, 'warn']);
+    if(atrasadas.length) F.push(['', `Hay <b>${atrasadas.length}</b> labor${atrasadas.length>1?'es':''} con fecha pasada sin anotar. <a href="#" onclick="event.preventDefault();rapDia='${atrasadas[0].fecha}';renderRapido();document.getElementById('rapido').scrollIntoView({behavior:'smooth',block:'center'})">Registrar avance</a>`, 'warn']);
   }
   const riesgos = sem.filter(l => l.sensible && l.estado === 'Planificada' && l.fecha >= hoyS && riesgoClima(l.fecha));
   if(riesgos.length){
     const porDia = {}; riesgos.forEach(l => (porDia[l.fecha] ||= []).push(l));
     Object.entries(porDia).slice(0,2).forEach(([f, ls]) => {
       const w = EXT.wx[f], que = [w.p >= S.cfg.uLluvia ? `${fmtNum(w.p,1)} mm de lluvia` : '', w.w >= S.cfg.uViento ? `viento de ${fmtNum(w.w,0)} km/h` : ''].filter(Boolean).join(' y ');
-      F.push(['⚠️', `<b>Ojo el ${diaTxt(f)}</b>: se esperan ${que}. ${ls.length > 1 ? `${ls.length} aplicaciones` : `La labor «${esc(ls[0].descripcion)}» (${esc(ls[0].campo)})`} podría${ls.length > 1 ? 'n' : ''} no hacerse bien: conviene evaluar moverla${ls.length > 1 ? 's' : ''}.`, 'bad']);
+      F.push(['', `<b>Riesgo climático el ${diaTxt(f)}</b>: se pronostican ${que}. ${ls.length > 1 ? `${ls.length} aplicaciones` : `La labor «${esc(ls[0].descripcion)}» (${esc(ls[0].campo)})`} podría${ls.length > 1 ? 'n' : ''} verse afectada${ls.length > 1 ? 's' : ''}; se recomienda evaluar su reprogramación.`, 'bad']);
     });
-  }else if(sem.some(l => l.sensible && l.estado === 'Planificada')) F.push(['🌤️', 'El clima pronosticado no pone en riesgo las aplicaciones de la semana.']);
+  }else if(sem.some(l => l.sensible && l.estado === 'Planificada')) F.push(['', 'El clima pronosticado no pone en riesgo las aplicaciones de la semana.']);
   const dias = [...Array(7)].map((_,i) => iso(addDays(weekStart,i)));
   const calor = dias.filter(f => alertaTemp(f).calor), helada = dias.filter(f => alertaTemp(f).helada);
-  if(calor.length) F.push(['🔥', `Calor fuerte (${fmtNum(S.cfg.uCalor,0)} °C o más) el ${calor.map(diaTxt).join(', ')}: más riesgo de golpe de sol y el huerto necesita más agua.`, 'warn']);
-  if(helada.length) F.push(['❄️', `Posible helada (${fmtNum(S.cfg.uHelada,0)} °C o menos) el ${helada.map(diaTxt).join(', ')}.`, 'warn']);
+  if(calor.length) F.push(['', `Calor fuerte (${fmtNum(S.cfg.uCalor,0)} °C o más) el ${calor.map(diaTxt).join(', ')}: mayor riesgo de golpe de sol y mayor demanda de riego.`, 'warn']);
+  if(helada.length) F.push(['', `Posible helada (${fmtNum(S.cfg.uHelada,0)} °C o menos) el ${helada.map(diaTxt).join(', ')}.`, 'warn']);
   const rg = calcRiego();
-  if(rg) F.push(['💧', rg.deficit > 0 ? `Riego: el huerto usaría unos <b>${fmtNum(rg.sEtc,0)} mm</b> de agua y lloverían ${fmtNum(rg.sP,0)} mm. Para reponer lo que falta, regar unos <b>${fmtNum(rg.bruta*10,0)} m³ por hectárea</b> en la semana.` : `Riego: la lluvia esperada (${fmtNum(rg.sP,0)} mm) alcanza a cubrir lo que usa el huerto (${fmtNum(rg.sEtc,0)} mm).`]);
+  if(rg) F.push(['', rg.deficit > 0 ? `Riego: demanda estimada del huerto de <b>${fmtNum(rg.sEtc,0)} mm</b> y lluvia pronosticada de ${fmtNum(rg.sP,0)} mm. Riego sugerido: <b>${fmtNum(rg.bruta*10,0)} m³/ha</b> en la semana.` : `Riego: la lluvia pronosticada (${fmtNum(rg.sP,0)} mm) cubre la demanda estimada del huerto (${fmtNum(rg.sEtc,0)} mm).`]);
   const abiertos = (S.pendientes||[]).filter(p => ['Abierto','En curso'].includes(p.estado)), vencidos = abiertos.filter(p => p.fecha && p.fecha < hoyS).length;
-  if(abiertos.length) F.push(['📌', `Tienes <b>${abiertos.length}</b> pendiente${abiertos.length>1?'s':''} por resolver${vencidos ? `, <b>${vencidos} atrasado${vencidos>1?'s':''}</b>` : ''}. <a href="#" onclick="event.preventDefault();mostrarTab('pend')">Ver pendientes</a>`, vencidos ? 'bad' : '']);
-  document.getElementById('kpis').innerHTML = F.map(([i,t,c]) => `<li class="${c||''}"><span class="ic" aria-hidden="true">${i}</span><span>${t}</span></li>`).join('');
+  if(abiertos.length) F.push(['', `Hay <b>${abiertos.length}</b> pendiente${abiertos.length>1?'s':''} por resolver${vencidos ? `, <b>${vencidos} atrasado${vencidos>1?'s':''}</b>` : ''}. <a href="#" onclick="event.preventDefault();mostrarTab('pend')">Ver pendientes</a>`, vencidos ? 'bad' : '']);
+  document.getElementById('kpis').innerHTML = F.map(([i,t,c]) => `<li class="${c||''}">${t}</li>`).join('');
 }
 function renderStatus(cargando=false){
-  const c = (ok, txt) => `<span class="chip ${cargando?'load':(ok?'':'err')}">${cargando?'⏳':(ok?'●':'⚠')} ${esc(txt)}</span>`;
+  const c = (ok, txt) => `<span class="chip ${cargando?'load':(ok?'':'err')}">● ${esc(txt)}</span>`;
   const t = d => d ? d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}) : '';
   const L = S.cfg.lugar;
   document.getElementById('status').innerHTML = cargando ? c(true,'Consultando fuentes…') : [
@@ -768,9 +767,9 @@ function renderBoard(){
   let html = '';
   for(let i=0;i<7;i++){
     const f = iso(addDays(weekStart,i)), w = EXT.wx[f], r = riesgoClima(f), a = alertaTemp(f);
-    const wx = w ? `<div class="wx ${r?'bad':''}">🌧 ${fmtNum(w.p,1)} mm (${w.pp ?? '—'}%) · 💨 ${fmtNum(w.w,0)} km/h · 🌡 ${fmtNum(w.tmin,0)}–${fmtNum(w.tmax,0)}°</div>` +
-                   (a.calor ? `<span class="tag heat" title="Máxima sobre el umbral: riesgo de golpe de sol y mayor demanda de riego">🔥 Calor ${fmtNum(w.tmax,1)}°</span>` : '') +
-                   (a.helada ? `<span class="tag frost" title="Mínima bajo el umbral: riesgo de daño por helada">❄ Helada ${fmtNum(w.tmin,1)}°</span>` : '')
+    const wx = w ? `<div class="wx ${r?'bad':''}">Lluvia ${fmtNum(w.p,1)} mm (${w.pp ?? '—'}%) · viento ${fmtNum(w.w,0)} km/h · ${fmtNum(w.tmin,0)}–${fmtNum(w.tmax,0)} °C</div>` +
+                   (a.calor ? `<span class="tag heat" title="Máxima sobre el umbral: riesgo de golpe de sol y mayor demanda de riego">Calor ${fmtNum(w.tmax,1)}°</span>` : '') +
+                   (a.helada ? `<span class="tag frost" title="Mínima bajo el umbral: riesgo de daño por helada">Helada ${fmtNum(w.tmin,1)}°</span>` : '')
                  : `<div class="wx">${EXT.wxErr ? 'Clima no disponible' : 'Fuera del rango del pronóstico'}</div>`;
     const ls = sem.filter(l => l.fecha === f);
     html += `<div class="day ${f===hoyS?'today':''}"><div class="dhead"><div class="dname">${DIAS[i]} ${fechaCorta(f).slice(0,5)}</div>${wx}</div><div class="dbody">` +
@@ -793,7 +792,7 @@ function cardLabor(l){
     <div class="t">${esc(l.descripcion)}</div>
     <div class="m">${esc(l.campo)}${l.sector?' · '+esc(l.sector):''}</div>
     <div class="m">${montoTxt}</div>
-    <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">⚠ Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}${l.origen==='agrott'?'<span class="tag ej" title="Importada desde el programa de AgroTT">AgroTT</span>':''}
+    <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}${l.origen==='agrott'?'<span class="tag ej" title="Importada desde el programa de AgroTT">AgroTT</span>':''}
     ${avance}
     <select onchange="cambiarEstado('${l.id}',this)">${ESTADOS.map(e=>`<option ${e===l.estado?'selected':''}>${e}</option>`).join('')}</select>${real}
   </div>`;
@@ -1054,23 +1053,23 @@ const nomGrupo = g => NOMBRE_GRUPO[g] || g;
 function pptoFrases(C, T){
   const P = S.ppto, F = [], d = T.proy - T.ppto, pc = T.ppto ? d / T.ppto * 100 : 0;
   if(T.ppto){
-    if(Math.abs(pc) < 1) F.push(['🎯', `Si todo sigue como va, la temporada terminaría gastando <b>${verUSD(T.proy)}</b>: <b>casi lo mismo</b> que el presupuesto (${verUSD(T.ppto)}).`]);
-    else F.push([d > 0 ? '🔺' : '🟢', `Si todo sigue como va, la temporada terminaría gastando <b>${verUSD(T.proy)}</b>: <b>${verUSD(Math.abs(d))} ${d > 0 ? 'más' : 'menos'}</b> que el presupuesto (${d > 0 ? '+' : '−'}${fmtNum(Math.abs(pc),1)}%).`, d > 0 ? 'bad' : '']);
+    if(Math.abs(pc) < 1) F.push(['', `Al ritmo actual, el gasto al cierre de la temporada sería de <b>${verUSD(T.proy)}</b>, <b>en línea</b> con el presupuesto (${verUSD(T.ppto)}).`]);
+    else F.push(['', `Al ritmo actual, el gasto al cierre de la temporada sería de <b>${verUSD(T.proy)}</b>: <b>${verUSD(Math.abs(d))} ${d > 0 ? 'sobre' : 'bajo'}</b> el presupuesto (${d > 0 ? '+' : '−'}${fmtNum(Math.abs(pc),1)}%).`, d > 0 ? 'bad' : '']);
   }
-  F.push(['🧾', `Hasta ahora se ha gastado <b>${verUSD(T.real)}</b>${T.ppto ? `, el <b>${fmtNum(T.real/T.ppto*100,0)}%</b> del presupuesto` : ''}.` +
-    (C.corte >= 0 ? ` La contabilidad está cerrada hasta <b>${nombreMes(MESES_TEMP[C.corte])}</b>; desde ahí se usan las labores del calendario.` : ' Todavía no hay gasto contable cargado: se usan solo las labores del calendario.')]);
+  F.push(['', `Gasto ejecutado a la fecha: <b>${verUSD(T.real)}</b>${T.ppto ? `, el <b>${fmtNum(T.real/T.ppto*100,0)}%</b> del presupuesto` : ''}.` +
+    (C.corte >= 0 ? ` La contabilidad está cerrada hasta <b>${nombreMes(MESES_TEMP[C.corte])}</b>; los meses siguientes se estiman con las labores planificadas.` : ' Sin gasto contable cargado: se estima con las labores planificadas.')]);
   const ctas = C.cuentas.filter(c => c.cod !== SIN_CUENTA).map(c => ({ c, d: C.tot[c.cod].proy - C.tot[c.cod].ppto })), umbral = Math.max(1, T.ppto * 0.0005);
   const mas = ctas.filter(x => x.d > umbral).sort((a,b) => b.d - a.d).slice(0,2), menos = ctas.filter(x => x.d < -umbral).sort((a,b) => a.d - b.d).slice(0,1);
-  if(mas.length) F.push(['📈', `Lo que más se pasaría: ${mas.map(x => `<b>${esc(x.c.cuenta)}</b> (+${verUSD(x.d)})`).join(' y ')}.`, 'warn']);
-  if(menos.length) F.push(['📉', `Donde más se gastaría de menos: ${menos.map(x => `<b>${esc(x.c.cuenta)}</b> (−${verUSD(-x.d)})`).join(' y ')}.`]);
+  if(mas.length) F.push(['', `Cuentas con mayor sobregasto esperado: ${mas.map(x => `<b>${esc(x.c.cuenta)}</b> (+${verUSD(x.d)})`).join(' y ')}.`, 'warn']);
+  if(menos.length) F.push(['', `Cuenta con mayor ahorro esperado: ${menos.map(x => `<b>${esc(x.c.cuenta)}</b> (−${verUSD(-x.d)})`).join(' y ')}.`]);
   // Efecto del dólar en el gasto contable pagado en pesos
   let usd = 0, aTc = 0;
   P.cuentas.filter(c => c.moneda !== 'USD' && P.clp?.[c.cod]).forEach(c => {
     const u = MESES_TEMP.reduce((a,m,j) => a + (j <= C.corte ? Number(P.real[c.cod]?.[m]) || 0 : 0), 0);
     if(u){ usd += u; aTc += Number(P.clp[c.cod]) / P.tcPpto; }
   });
-  if(usd && Math.abs(usd - aTc) >= 1) F.push(['💵', `El dólar estuvo ${usd < aTc ? 'más caro' : 'más barato'} que el del presupuesto ($${fmtNum(P.tcPpto,0)}): lo pagado en pesos costó <b>US$${fmtNum(Math.abs(usd - aTc),0)} ${usd < aTc ? 'menos' : 'más'}</b> en dólares. Esa diferencia viene del dólar, no de gastar ${usd < aTc ? 'menos' : 'más'}.`]);
-  document.getElementById('pptoFrases').innerHTML = F.map(([i,t,c]) => `<li class="${c||''}"><span class="ic" aria-hidden="true">${i}</span><span>${t}</span></li>`).join('');
+  if(usd && Math.abs(usd - aTc) >= 1) F.push(['', `Efecto tipo de cambio: con un dólar ${usd < aTc ? 'más alto' : 'más bajo'} que el del presupuesto ($${fmtNum(P.tcPpto,0)}), el gasto pagado en pesos equivale a <b>US$${fmtNum(Math.abs(usd - aTc),0)} ${usd < aTc ? 'menos' : 'más'}</b>. Esta diferencia se explica por el tipo de cambio, no por el nivel de gasto.`]);
+  document.getElementById('pptoFrases').innerHTML = F.map(([i,t,c]) => `<li class="${c||''}">${t}</li>`).join('');
 }
 function renderCierre(){
   const C = calcCierre(), { R, cuentas, tot, corte, sinConv } = C, P = S.ppto, dh = dolarHoy();
@@ -1223,7 +1222,7 @@ function calcAvisos(){
 function renderPend(){
   const hoyS = iso(new Date()), fe = document.getElementById('pEst').value, fa = document.getElementById('pAreaF').value, tx = document.getElementById('pTxt').value.trim().toLowerCase();
   const abiertos = S.pendientes.filter(p => ['Abierto','En curso'].includes(p.estado)), venc = abiertos.filter(p => p.fecha && p.fecha < hoyS).length;
-  document.getElementById('tabPend').textContent = `📌 Pendientes (${abiertos.length}${venc ? ` · ${venc} vencido${venc>1?'s':''}` : ''})`;
+  document.getElementById('tabPend').textContent = `Pendientes (${abiertos.length}${venc ? ` · ${venc} vencido${venc>1?'s':''}` : ''})`;
   const xs = S.pendientes.filter(p => fe === 'abiertos' ? ['Abierto','En curso'].includes(p.estado) : !fe || p.estado === fe)
     .filter(p => !fa || p.area === fa).filter(p => !tx || `${p.titulo} ${p.detalle} ${p.responsable}`.toLowerCase().includes(tx))
     .sort((a,b) => (['Abierto','En curso'].includes(b.estado) - ['Abierto','En curso'].includes(a.estado)) || (PRIOR[a.prioridad] - PRIOR[b.prioridad]) || String(a.fecha||'9').localeCompare(String(b.fecha||'9')));
@@ -1279,7 +1278,7 @@ function renderRapido(){
     const pcts = [0,25,50,75,100].map(p => `<button type="button" aria-pressed="${av === p}" onclick="setAvance('${l.id}',${p})" title="${p === 100 ? 'Marcar como cumplida' : `Avance ${p}%`}">${p === 100 ? '✓' : p + '%'}</button>`).join('');
     return `<div class="rap">
       <div><div class="t">${esc(l.descripcion)}</div>
-        <div class="note">${esc(l.campo)}${l.sector ? ' · ' + esc(l.sector) : ''} · ${esc(l.categoria)} · <b>${esc(l.estado)}</b>${[0,25,50,75,100].includes(av) ? '' : ` · avance ${av}%`}${r ? ` · <span class="neg">⚠ ${esc(r)}</span>` : ''}</div></div>
+        <div class="note">${esc(l.campo)}${l.sector ? ' · ' + esc(l.sector) : ''} · ${esc(l.categoria)} · <b>${esc(l.estado)}</b>${[0,25,50,75,100].includes(av) ? '' : ` · avance ${av}%`}${r ? ` · <span class="neg">Riesgo: ${esc(r)}</span>` : ''}</div></div>
       <div class="acc"><span class="pct" role="group" aria-label="Avance">${pcts}</span>
         <span class="otros"><button type="button" class="ghost" onclick="cambiarEstado('${l.id}',{value:'No cumplida'})">✗ No se hizo</button>
         <button type="button" class="ghost" onclick="cambiarEstado('${l.id}',{value:'Reprogramada'})">↷ Otra fecha</button></span></div>
@@ -1336,7 +1335,7 @@ function graficoSemanas(fc){
   });
   s += `<line stroke="#b9b4a6" stroke-width="1" x1="${ml}" x2="${W-mr}" y1="${y(0)}" y2="${y(0)}"/>`;
   if(meta) s += `<line stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4" x1="${ml}" x2="${W-mr}" y1="${y(meta)}" y2="${y(meta)}"/><text x="${W-mr}" y="${y(meta)-5}" text-anchor="end">Meta ${fmtNum(meta,0)}%</text>`;
-  el.innerHTML = `<h3 class="sub">Avance de cada semana (de lo que tocaba hacer)${fc ? ` · ${esc(fc)}` : ''}</h3>` + s + '</svg>' +
+  el.innerHTML = `<h3 class="sub">Avance semanal sobre lo programado a la fecha${fc ? ` · ${esc(fc)}` : ''}</h3>` + s + '</svg>' +
     `<details class="fold-mini"><summary>¿Cómo leer este gráfico?</summary><p class="note">Cada columna es una semana: el avance de las labores que ya debían estar hechas,${S.cfg.ponderar === 'labor' ? 'contando cada labor igual' : 'ponderado por costo'}. La semana que estás viendo va en verde oscuro. Pasa el mouse (o toca) una columna para ver el detalle y haz clic para ir a esa semana.</p></details>`;
 }
 
@@ -1396,7 +1395,7 @@ function graficosPpto(C){
     s2 += `<rect class="hit" x="0" y="${yb-rowH/2}" width="${W2}" height="${rowH}" data-tip="${esc(tip)}"/>`;
   });
   if(!angosto) s2 += `<line stroke="#b9b4a6" stroke-width="1" x1="${x0}" x2="${x0}" y1="2" y2="${H2-4}"/>`;
-  el2.innerHTML = `<div class="legend"><span><i class="sq" style="background:var(--red)"></i>Se gastaría de más</span><span><i class="sq" style="background:var(--blue)"></i>Se gastaría de menos</span></div>` + s2 + '</svg>';
+  el2.innerHTML = `<div class="legend"><span><i class="sq" style="background:var(--red)"></i>Sobre presupuesto</span><span><i class="sq" style="background:var(--blue)"></i>Bajo presupuesto</span></div>` + s2 + '</svg>';
 }
 let redibujo = null;
 window.addEventListener('resize', () => { clearTimeout(redibujo); redibujo = setTimeout(() => { renderCumpl(); renderCierre(); }, 150); });
@@ -1577,7 +1576,7 @@ function anular(id){
   if(!m || !m.trim()) return;
   e.anulada = { ts:new Date().toISOString(), motivo:m.trim() }; guardar(); renderLog();
 }
-function toastErr(msg){ const s = document.getElementById('status'); s.insertAdjacentHTML('beforeend', `<span class="chip err">⚠ ${esc(msg)}</span>`); }
+function toastErr(msg){ const s = document.getElementById('status'); s.insertAdjacentHTML('beforeend', `<span class="chip err">● ${esc(msg)}</span>`); }
 function descargar(nombre, contenido, tipo){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido],{type:tipo})); a.download = nombre; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
