@@ -5,6 +5,7 @@ Prototipo del Laboratorio 1 (Inteligencia Artificial para la Gestión, MBA Unive
 Planificador semanal de labores agrícolas que:
 - muestra el pronóstico de cada día y alerta las labores sensibles al clima (API Open-Meteo),
 - marca los días con calor (máxima sobre el umbral) o helada (mínima bajo el umbral),
+- importa el programa de aplicaciones exportado desde AgroTT (Excel o CSV), leído solo en el navegador,
 - calcula el balance hídrico de la semana con la evapotranspiración de referencia (ET0 de Open-Meteo) para estimar el riego a reponer,
 - proyecta el presupuesto semanal en pesos, convirtiendo UF y dólar (API mindicador.cl) y reajustando por IPC (tabla del SII obtenida por web scraping),
 - funciona como libro de campo: cuando una labor no se cumple o se reprograma, pide el motivo y lo deja registrado con el clima de ese día.
@@ -54,4 +55,5 @@ Nota: al abrir `index.html` con doble clic (file://) la tabla del SII no carga, 
 - Las labores precargadas y sus montos son de ejemplo.
 - El pronóstico corresponde a un punto (Pelarco), no a cada cuartel.
 - Los umbrales de lluvia, viento, calor (32 °C) y helada (0 °C) son referenciales.
+- La importación de AgroTT se hace con el archivo exportado (no hay conexión directa: AgroTT requiere inicio de sesión y una clave no puede quedar en una página pública). La exportación no trae costos, así que se ingresan en cada labor. Los datos importados quedan solo en el navegador de quien carga el archivo; el repositorio no contiene datos de AgroTT.
 - El balance hídrico usa supuestos editables: Kc 1,00 y eficiencia de riego 90%. Considera aprovechable toda la lluvia de la semana (con lluvias intensas parte escurre) y no reemplaza la medición de humedad de suelo.

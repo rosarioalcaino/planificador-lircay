@@ -231,6 +231,13 @@
       <label class="ghost" style="border:1px solid var(--green);color:var(--green);border-radius:7px;padding:6px 12px;cursor:pointer">Cargar respaldo<input type="file" id="impJson" accept=".json" hidden></label>
       <button class="ghost" id="clearEj">Quitar datos de ejemplo</button>
     </div>
+    <h2 style="margin-top:16px">Importar programa desde AgroTT</h2>
+    <p class="note">En AgroTT, en <b>Programa</b>, descarga el Excel del programa y cárgalo aquí. Cada aplicación queda como una labor de la semana que corresponde, con su estado (Ejecutada → Cumplida; Programada u Orden emitida → Planificada; las descartadas no se importan). El archivo se lee <b>solo en este navegador</b>: no se sube a ningún servidor. No se importan aplicador, tractor ni observaciones. La exportación no trae costos: se pueden ingresar en cada labor. Si cargas el archivo de nuevo, se actualizan las mismas aplicaciones sin duplicarlas.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="ghost" style="border:1px solid var(--green);color:var(--green);border-radius:7px;padding:6px 12px;cursor:pointer">Cargar Excel o CSV de AgroTT<input type="file" id="impAgrott" accept=".xlsx,.csv" hidden></label>
+      <button class="ghost" id="clearAgrott">Quitar labores importadas</button>
+      <span class="note" id="impMsg"></span>
+    </div>
   </section>
 </main>
 
@@ -457,14 +464,16 @@ function renderBoard(){
 function cardLabor(l){
   const r = l.sensible && l.estado==='Planificada' ? riesgoClima(l.fecha) : null;
   const clp = aCLP(l.monto, l.moneda);
-  const montoTxt = l.moneda==='CLP' ? fmtCLP(l.monto) : `${fmtNum(l.monto,2)} ${l.moneda} ≈ ${fmtCLP(clp)}`;
+  const montoTxt = l.sinCosto
+    ? `<span class="real">Costo $<input type="number" min="0" placeholder="sin costo" onchange="setCosto('${l.id}',this.value)" title="La exportación de AgroTT no trae costos: ingresa el presupuestado en pesos"></span>`
+    : l.moneda==='CLP' ? fmtCLP(l.monto) : `${fmtNum(l.monto,2)} ${l.moneda} ≈ ${fmtCLP(clp)}`;
   const real = ['Cumplida','Parcial'].includes(l.estado)
     ? `<div class="real">Real $<input type="number" min="0" value="${l.montoReal ?? ''}" onchange="setReal('${l.id}',this.value)" title="Costo real en pesos"></div>` : '';
   return `<div class="labor s-${l.estado.replace(/\s/g,'-')}">
     <div class="t">${esc(l.descripcion)}</div>
     <div class="m">${esc(l.campo)}${l.sector?' · '+esc(l.sector):''}</div>
     <div class="m">${montoTxt}</div>
-    <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">⚠ Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}
+    <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">⚠ Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}${l.origen==='agrott'?'<span class="tag ej" title="Importada desde el programa de AgroTT">AgroTT</span>':''}
     <select onchange="cambiarEstado('${l.id}',this)">${ESTADOS.map(e=>`<option ${e===l.estado?'selected':''}>${e}</option>`).join('')}</select>${real}
   </div>`;
 }
@@ -484,7 +493,8 @@ function renderBudget(){
     <table><thead><tr><th>Categoría</th><th class="n">Presupuestado</th><th class="n">Ejecutado</th><th class="n">No ejecutado</th></tr></thead>
     <tbody>${filas}<tr class="tot"><td>Total semana</td><td class="n">${fmtCLP(tP)}</td><td class="n">${fmtCLP(tE)}</td><td class="n">${fmtCLP(tNo)}</td></tr></tbody></table>
     <p class="note">Montos en UF y USD convertidos a pesos con el valor del día de mindicador.cl. Si una labor cumplida no tiene costo real registrado, se asume el presupuestado.</p>
-    ${sinConv?`<div class="err-box">${sinConv} labor(es) en UF/USD no se pudieron convertir porque no hay conexión con mindicador.cl.</div>`:''}`
+    ${sinConv?`<div class="err-box">${sinConv} labor(es) en UF/USD no se pudieron convertir porque no hay conexión con mindicador.cl.</div>`:''}
+    ${sem.filter(l=>l.sinCosto).length?`<p class="note">${sem.filter(l=>l.sinCosto).length} labor(es) importadas de AgroTT todavía sin costo asignado (suman $0 hasta que se ingrese su costo).</p>`:''}`
     : '<p class="empty">No hay labores en la semana (o en el filtro seleccionado).</p>';
 
   // Reajuste por IPC (dato extraído del SII)
@@ -591,6 +601,119 @@ document.getElementById('dlgForm').addEventListener('submit', ev => {
   }
   S.bitacora.push(entrada); pendiente = null; guardar(); renderAll();
 });
+function setCosto(id, v){
+  const l = S.labores.find(x=>x.id===id); if(v==='' || isNaN(Number(v))) return;
+  l.monto = Number(v); l.moneda = 'CLP'; l.sinCosto = false;
+  if(l.estado==='Cumplida' && !l.montoReal) l.montoReal = l.monto;
+  guardar(); renderAll();
+}
+
+/* ============================================================
+   Importación del programa de AgroTT (Excel .xlsx o CSV)
+   Se lee en el navegador: el archivo no se envía a ningún servidor.
+   ============================================================ */
+// Lector mínimo de .xlsx (un .xlsx es un ZIP con XML adentro). Usa DecompressionStream del navegador.
+async function leerZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let eocd = -1;
+  for(let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--){ if(dv.getUint32(i,true) === 0x06054b50){ eocd = i; break; } }
+  if(eocd < 0) throw new Error('el archivo no es un Excel .xlsx válido');
+  const n = dv.getUint16(eocd+10,true); let p = dv.getUint32(eocd+16,true); const archivos = {};
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true) !== 0x02014b50) throw new Error('Excel dañado');
+    const metodo = dv.getUint16(p+10,true), tam = dv.getUint32(p+20,true), ln = dv.getUint16(p+28,true), le = dv.getUint16(p+30,true), lc = dv.getUint16(p+32,true), off = dv.getUint32(p+42,true);
+    const nombre = dec.decode(u8.subarray(p+46, p+46+ln));
+    archivos[nombre] = { metodo, tam, off }; p += 46+ln+le+lc;
+  }
+  return async nombre => {
+    const a = archivos[nombre]; if(!a) return null;
+    const ini = a.off + 30 + dv.getUint16(a.off+26,true) + dv.getUint16(a.off+28,true), datos = u8.subarray(ini, ini + a.tam);
+    if(a.metodo === 0) return dec.decode(datos);
+    if(a.metodo !== 8) throw new Error('compresión no soportada');
+    return await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+}
+async function leerXlsx(buf){
+  const leer = await leerZip(buf), xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const wb = xml(await leer('xl/workbook.xml')), hoja = wb.getElementsByTagName('sheet')[0];
+  if(!hoja) throw new Error('el Excel no tiene hojas');
+  const rid = hoja.getAttribute('r:id') || hoja.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+  const rels = xml(await leer('xl/_rels/workbook.xml.rels'));
+  let destino = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid)?.getAttribute('Target') || 'worksheets/sheet1.xml';
+  destino = destino.startsWith('/') ? destino.slice(1) : 'xl/' + destino;
+  const ssTxt = await leer('xl/sharedStrings.xml');
+  const ss = ssTxt ? [...xml(ssTxt).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t=>t.textContent).join('')) : [];
+  const ws = xml(await leer(destino)), filas = [];
+  const colIdx = ref => { let n=0; for(const ch of ref.replace(/\d+/g,'')) n = n*26 + ch.charCodeAt(0)-64; return n-1; };
+  for(const row of ws.getElementsByTagName('row')){
+    const f = []; let i = 0;
+    for(const c of row.getElementsByTagName('c')){
+      const r = c.getAttribute('r'); if(r) i = colIdx(r);
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent;
+      f[i++] = t==='s' ? ss[Number(v)] : t==='inlineStr' ? [...c.getElementsByTagName('t')].map(x=>x.textContent).join('') : t==='str'||t==='b'||t==='e' ? v : (v==null ? '' : Number(v));
+    }
+    filas.push(f);
+  }
+  return filas;
+}
+function leerCsv(txt){
+  txt = txt.replace(/^﻿/,''); const sep = (txt.split('\n')[0].match(/;/g)||[]).length >= (txt.split('\n')[0].match(/,/g)||[]).length ? ';' : ',';
+  const filas = []; let f = [], c = '', q = false;
+  for(let i=0;i<txt.length;i++){
+    const ch = txt[i];
+    if(q){ if(ch==='"' && txt[i+1]==='"'){ c+='"'; i++; } else if(ch==='"') q=false; else c+=ch; }
+    else if(ch==='"') q=true; else if(ch===sep){ f.push(c); c=''; } else if(ch==='\n'){ f.push(c.replace(/\r$/,'')); filas.push(f); f=[]; c=''; } else c+=ch;
+  }
+  if(c || f.length){ f.push(c); filas.push(f); }
+  return filas;
+}
+const normCol = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+function fechaDe(v){
+  if(v==null || v==='') return null;
+  if(typeof v === 'number' || /^\d+(\.\d+)?$/.test(String(v))){ const d = new Date(Date.UTC(1899,11,30) + Math.round(Number(v))*86400000); return d.toISOString().slice(0,10); }
+  let m = String(v).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m = String(v).match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return null;
+}
+const CAMPOS_AGROTT = { SR:'Santa Rosa', TM:'Torremolino', HO:'Huerto Orgánico' };
+function importarAgrott(filas){
+  const enc = (filas[0]||[]).map(normCol), col = nombre => enc.indexOf(nombre);
+  const C = { num:col('NUMERO'), cuartel:col('CUARTEL'), faprox:col('FECHA APROX'), freal:col('FECHA REAL'), tipo:col('TIPO'), prod:col('PRODUCTO COMERCIAL'), obj:col('OBJETIVO'), equipo:col('EQUIPO'), estado:col('ESTADO') };
+  const faltan = ['NUMERO','CUARTEL','FECHA APROX','TIPO'].filter(n => col(n) < 0);
+  if(faltan.length) throw new Error(`no es la exportación del programa de AgroTT (faltan columnas: ${faltan.join(', ')})`);
+  const val = (f,i) => i<0 ? '' : String(f[i] ?? '').trim();
+  const grupos = new Map();
+  filas.slice(1).forEach(f => { const n = val(f,C.num); if(!n) return; if(!grupos.has(n)) grupos.set(n, []); grupos.get(n).push(f); });
+  let nuevas=0, actualizadas=0, descartadas=0, sinFecha=0;
+  for(const [num, fs] of grupos){
+    const f0 = fs[0], estadoA = val(f0,C.estado);
+    if(/descartad/i.test(estadoA)){ descartadas++; continue; }
+    const ejecutada = /ejecutad/i.test(estadoA);
+    const fecha = (ejecutada && fechaDe(f0[C.freal])) || fechaDe(f0[C.faprox]) || fechaDe(f0[C.freal]);
+    if(!fecha){ sinFecha++; continue; }
+    const cuartel = val(f0,C.cuartel), pref = cuartel.split(' ')[0];
+    const tipos = [...new Set(fs.map(f=>val(f,C.tipo)).filter(Boolean))], prods = [...new Set(fs.map(f=>val(f,C.prod)).filter(Boolean))];
+    const objs = [...new Set(fs.map(f=>val(f,C.obj)).filter(Boolean))], equipo = val(f0,C.equipo);
+    const herb = tipos.some(t => /herbicid/i.test(t)), riego = /riego/i.test(equipo);
+    const categoria = herb ? 'Herbicida' : riego ? 'Fertirriego' : 'Aplicación fitosanitaria';
+    const datos = { fecha, campo: CAMPOS_AGROTT[pref] || pref, sector: cuartel.replace(/\b(SR|TM|HO)\s+/g,'').trim(), categoria,
+      descripcion: `#${num} · ${(herb?'Herbicida':tipos[0]||'Aplicación')}: ${prods.join(', ')}${objs.length?` (${objs.join(', ')})`:''}${equipo?` · ${equipo}`:''}`.slice(0,220),
+      sensible: !riego && !/manual/i.test(equipo) };
+    const id = 'agrott-' + num, ex = S.labores.find(l => l.id === id);
+    if(ex){
+      // Si la labor se reprogramó en el planificador, se respeta la fecha nueva
+      if(S.bitacora.some(e => e.laborId === id && e.tipo === 'Cambio' && !e.anulada)) delete datos.fecha;
+      Object.assign(ex, datos);
+      if(ejecutada && ex.estado === 'Planificada') ex.estado = 'Cumplida';
+      actualizadas++;
+    }else{
+      S.labores.push({ id, ...datos, monto:0, moneda:'CLP', montoReal:null, sinCosto:true, estado: ejecutada ? 'Cumplida' : 'Planificada', ejemplo:false, origen:'agrott' });
+      nuevas++;
+    }
+  }
+  return { nuevas, actualizadas, descartadas, sinFecha };
+}
+
 function setReal(id, v){ const l = S.labores.find(x=>x.id===id); l.montoReal = v==='' ? null : Number(v); guardar(); renderBudget(); }
 function anular(id){
   const e = S.bitacora.find(x=>x.id===id);
@@ -681,6 +804,24 @@ function init(){
       S = conDefaults(j); guardar(); refrescarCampos(); init2(); await cargarClima(); renderAll(); }
     catch(err){ toastErr(`Respaldo: ${err.message}`); }
     e.target.value = '';
+  };
+  document.getElementById('impAgrott').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    const msg = document.getElementById('impMsg'); msg.textContent = 'Leyendo archivo…';
+    try{
+      const filas = /\.csv$/i.test(f.name) ? leerCsv(await f.text()) : await leerXlsx(await f.arrayBuffer());
+      const r = importarAgrott(filas); guardar(); refrescarCampos(); renderAll();
+      msg.textContent = `Listo: ${r.nuevas} aplicaciones nuevas, ${r.actualizadas} actualizadas` +
+        (r.descartadas ? `, ${r.descartadas} descartadas no importadas` : '') + (r.sinFecha ? `, ${r.sinFecha} sin fecha omitidas` : '') + '.';
+    }catch(err){ msg.textContent = ''; toastErr(`Importación AgroTT: ${err.message}`); }
+    e.target.value = '';
+  };
+  document.getElementById('clearAgrott').onclick = () => {
+    const n = S.labores.filter(l => l.origen==='agrott').length;
+    if(!n){ document.getElementById('impMsg').textContent = 'No hay labores importadas.'; return; }
+    if(!confirm(`¿Quitar las ${n} labores importadas de AgroTT? El libro de campo se mantiene.`)) return;
+    S.labores = S.labores.filter(l => l.origen!=='agrott'); guardar(); refrescarCampos(); renderAll();
+    document.getElementById('impMsg').textContent = `Se quitaron ${n} labores importadas.`;
   };
   document.getElementById('clearEj').onclick = () => {
     if(!confirm('¿Quitar las labores de ejemplo? Las labores que agregaste y el libro de campo se mantienen.')) return;
