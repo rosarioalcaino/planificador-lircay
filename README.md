@@ -10,10 +10,11 @@ Planificador semanal de labores agrícolas que:
 - proyecta el presupuesto semanal en pesos, convirtiendo UF y dólar (API mindicador.cl) y reajustando por IPC (tabla del SII obtenida por web scraping),
 - funciona como libro de campo: cuando una labor no se cumple o se reprograma, pide el motivo y lo deja registrado con el clima de ese día.
 
-La app tiene dos pestañas:
+La app tiene tres pestañas:
 
 - **Planificación y libro de campo** (operación): tablero semanal, cumplimiento del plan (% cumplido, parciales, no cumplidas, atrasadas, reprogramaciones y días perdidos por clima, por semana, mes o temporada y por campo), motivos de no cumplimiento ordenados de mayor a menor, riego y libro de campo.
-- **Presupuesto y proyección** (control de gestión): presupuesto de la temporada jul 2026 – jun 2027 por categoría y mes, real a la fecha, comprometido (labores planificadas) y proyección de cierre con su desviación; proyección de la semana y reajuste por IPC. El presupuesto precargado es **de ejemplo** y se reemplaza editándolo o cargando un CSV.
+- **Presupuesto y proyección** (control de gestión): presupuesto de la temporada jul 2026 – jun 2027 **en USD por cuenta** (mismos grupos y cuentas del control de presupuesto: Remuneraciones, OPEX G&A, OPEX agrícola, Capex), con TC de presupuesto editable. Muestra real a la fecha, comprometido (labores planificadas), proyección de cierre y desviación por cuenta y por mes; el efecto tipo de cambio (gasto real en USD contra el mismo gasto en pesos al TC del presupuesto); y la asignación de cada categoría de labor a una cuenta. Los montos precargados son **de ejemplo**; los reales se cargan con un CSV (codigo; cuenta; grupo; moneda; tipo; meses; total) y quedan solo en el navegador. También incluye la proyección de la semana en pesos y el reajuste por IPC.
+- **Pendientes** (seguimiento): lista de temas por resolver con área, prioridad, responsable (cargo) y fecha compromiso; se cierran indicando cómo se resolvieron o se anulan con motivo, y guardan el historial de seguimiento. La app sugiere avisos a partir de los datos (labores atrasadas, riesgo climático próximo, aplicaciones sin costo, cuentas que proyectan sobre presupuesto, mes contable incompleto) que se pueden convertir en pendientes. Se exportan a CSV.
 
 ## Estructura
 
@@ -61,6 +62,6 @@ Nota: al abrir `index.html` con doble clic (file://) la tabla del SII no carga, 
 - El pronóstico corresponde a un punto (Pelarco), no a cada cuartel.
 - Los umbrales de lluvia, viento, calor (32 °C) y helada (0 °C) son referenciales.
 - La importación de AgroTT se hace con el archivo exportado (no hay conexión directa: AgroTT requiere inicio de sesión y una clave no puede quedar en una página pública). La exportación no trae costos, así que se ingresan en cada labor. Los datos importados quedan solo en el navegador de quien carga el archivo; el repositorio no contiene datos de AgroTT.
-- La proyección de cierre usa una regla simple: meses cerrados = gasto contable; mes en curso y siguientes = el mayor entre lo presupuestado y lo ejecutado más lo planificado. No considera cambios de precio ni de tipo de cambio.
+- La proyección de cierre usa una regla simple: hasta el mes de cierre contable (automático o elegido) se toma el gasto contable; desde ahí, el mayor entre lo presupuestado y lo ejecutado más lo planificado. Si en los meses cerrados se gastó menos por desfase (gasto que se correrá a meses siguientes), la proyección lo muestra como ahorro. Las labores en pesos se pasan a USD al dólar del día. Cada categoría de labor se asigna a una sola cuenta, aunque una aplicación real combine servicio y producto.
 - El presupuesto y el gasto contable precargados son de ejemplo (montos inventados); los reales de Lircay no se publican.
 - El balance hídrico usa supuestos editables: Kc 1,00 y eficiencia de riego 90%. Considera aprovechable toda la lluvia de la semana (con lluvias intensas parte escurre) y no reemplaza la medición de humedad de suelo.

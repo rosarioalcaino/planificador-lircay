@@ -167,6 +167,7 @@
   <nav class="tabs" id="tabs" role="tablist">
     <button type="button" role="tab" data-tab="plan">Planificación y libro de campo</button>
     <button type="button" role="tab" data-tab="ppto">Presupuesto y proyección</button>
+    <button type="button" role="tab" data-tab="pend" id="tabPend">Pendientes</button>
   </nav>
 
   <div id="tab-plan" class="tabpane">
@@ -252,24 +253,48 @@
   <div id="tab-ppto" class="tabpane" hidden>
   <!-- Presupuesto de temporada y proyección de cierre -->
   <section class="panel">
-    <h2>Presupuesto de temporada y proyección de cierre</h2>
+    <h2>Presupuesto de temporada y proyección de cierre (USD)</h2>
     <p class="note" id="pptoInfo"></p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:10px">
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">TC del presupuesto (CLP por USD)
+        <input id="tcPpto" type="number" min="1" step="1" style="width:100px">
+      </label>
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Gasto contable cerrado hasta
+        <select id="corteSel"></select>
+      </label>
+      <span class="note" id="tcHoy"></span>
+      <label class="chk note"><input type="checkbox" id="soloMov" checked> Mostrar solo cuentas con presupuesto o movimiento</label>
+    </div>
     <div id="cierre"></div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:14px 0 8px">
       <label class="note" style="display:flex;flex-direction:column;gap:3px">Detalle mensual de
-        <select id="pCat"><option value="">Todas las categorías</option></select>
+        <select id="pCat"></select>
       </label>
     </div>
     <div id="cierreMes"></div>
-    <details style="margin-top:12px" id="pptoEdit">
-      <summary style="cursor:pointer;color:var(--green);font-weight:600">Editar presupuesto y gasto contable de la temporada</summary>
-      <p class="note">Cada celda es un monto en pesos. Presupuesto: lo aprobado para la temporada. Gasto contable: lo contabilizado en meses ya cerrados (por ejemplo, desde el control de presupuesto o la contabilidad). Los cambios se guardan solo en este navegador.</p>
+  </section>
+
+  <section class="grid2">
+    <div class="panel">
+      <h2>Efecto tipo de cambio</h2>
+      <div id="efectoTc"></div>
+    </div>
+    <div class="panel">
+      <h2>Categorías del planificador → cuentas</h2>
+      <p class="note">Cada labor del planificador suma su costo a la cuenta asignada a su categoría (para el comprometido y lo ejecutado desde el último mes con gasto contable). Es una simplificación: una aplicación real mezcla servicio y producto.</p>
+      <div id="mapa"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <details id="pptoEdit">
+      <summary style="cursor:pointer;color:var(--green);font-weight:600">Editar o cargar presupuesto y gasto contable (CSV)</summary>
+      <p class="note">Montos en USD por cuenta y mes. <b>Presupuesto</b>: lo aprobado. <b>Gasto contable</b>: lo contabilizado (por ejemplo, la hoja CTRL o COMPARATIVO del control de presupuesto); se usa hasta el último mes que tenga datos. El CSV también puede traer el gasto en pesos de cada cuenta (fila "gasto_clp", columna total) para calcular el efecto tipo de cambio. Todo se guarda <b>solo en este navegador</b>.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <select id="eTipo"><option value="ppto">Presupuesto</option><option value="real">Gasto contable</option></select>
         <button class="ghost small" type="button" id="pptoCsv">Descargar como CSV</button>
         <label class="ghost small" style="border:1px solid var(--green);color:var(--green);border-radius:7px;padding:3px 8px;cursor:pointer;font-size:12px">Cargar CSV<input type="file" id="pptoImp" accept=".csv" hidden></label>
         <button class="ghost small" type="button" id="pptoReset">Restablecer ejemplo</button>
-        <button class="ghost small" type="button" id="pptoVaciar">Dejar en cero</button>
       </div>
       <div id="pptoGrid" style="overflow-x:auto"></div>
     </details>
@@ -291,6 +316,39 @@
     </div>
   </section>
   </div><!-- /tab-ppto -->
+
+  <div id="tab-pend" class="tabpane" hidden>
+  <section class="grid2">
+    <div class="panel">
+      <h2>Nuevo pendiente</h2>
+      <form class="add" id="pendForm">
+        <label class="wide">Qué hay que resolver<input name="titulo" required placeholder="Ej: Confirmar costo de la aplicación #71 con el prestador"></label>
+        <label>Área<select name="area" id="pendArea"></select></label>
+        <label>Prioridad<select name="prioridad"><option>Alta</option><option selected>Media</option><option>Baja</option></select></label>
+        <label>Responsable (cargo)<input name="responsable" required placeholder="Ej: Jefe de campo"></label>
+        <label>Fecha compromiso<input type="date" name="fecha"></label>
+        <label class="wide">Detalle o referencia<input name="detalle" placeholder="OC, labor, cuenta, cuartel… (opcional)"></label>
+        <button type="submit">Agregar pendiente</button>
+      </form>
+      <p class="note">Los pendientes no se borran: se cierran indicando cómo se resolvieron, o se anulan con motivo, para que quede la trazabilidad.</p>
+    </div>
+    <div class="panel">
+      <h2>Avisos detectados por la app</h2>
+      <p class="note">Situaciones que la app encuentra en los datos. Puedes convertir cualquiera en un pendiente con responsable y fecha.</p>
+      <div id="avisos"></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Pendientes por resolver</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <select id="pEst"><option value="abiertos">Abiertos y en curso</option><option value="">Todos</option><option value="Resuelto">Resueltos</option><option value="Anulado">Anulados</option></select>
+      <select id="pAreaF"><option value="">Todas las áreas</option></select>
+      <input id="pTxt" placeholder="Buscar">
+      <button class="ghost small" id="expPend">Exportar CSV</button>
+    </div>
+    <div id="pendList" class="log"></div>
+  </section>
+  </div><!-- /tab-pend -->
 
   <section class="panel">
     <h2>Respaldo de datos</h2>
@@ -379,41 +437,74 @@ function semilla(){
     ],
     bitacora:[],
     cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7, ...CFG_NUEVA },
-    ppto: pptoEjemplo()
+    ppto: pptoEjemplo(),
+    pendientes: pendientesEjemplo()
   };
+}
+function pendientesEjemplo(){
+  const P = (titulo, area, prioridad, responsable, fecha, detalle) => ({ id:uid(), ts:new Date().toISOString(), titulo, area, prioridad, responsable, fecha, detalle, estado:'Abierto', seguimiento:[], cierre:null, ejemplo:true });
+  return [ P('Validar con el asesor el Kc del avellano para el balance hídrico', 'Riego', 'Media', 'Control de gestión', '2026-12-18', 'Hoy se usa Kc 1,00 como supuesto'),
+           P('Definir umbral de viento según la etiqueta del herbicida', 'Planificación', 'Alta', 'Jefe de campo', '2026-12-16', 'Aplicación del 18-12 en Torremolino') ];
 }
 // Parámetros agregados después de la primera versión: se completan también en datos ya guardados o respaldos antiguos.
 // Kc 1,00 y eficiencia 90% (goteo) son SUPUESTOS referenciales: se ajustan con el asesor según estado del huerto.
 const CFG_NUEVA = { uCalor:32, uHelada:0, kc:1, efic:90 };
-function conDefaults(s){ s.cfg = { ...CFG_NUEVA, ...s.cfg }; if(!s.ppto) s.ppto = pptoEjemplo(); return s; }
+function conDefaults(s){
+  s.cfg = { ...CFG_NUEVA, ...s.cfg };
+  if(!s.ppto || s.ppto.version !== 2) s.ppto = pptoEjemplo();   // la versión anterior (en pesos por categoría) se reemplaza
+  if(!Array.isArray(s.pendientes)) s.pendientes = [];
+  return s;
+}
 
-/* Presupuesto de temporada (jul 2026 – jun 2027) en pesos.
-   Los montos son DE EJEMPLO (inventados para la demostración, no provienen del presupuesto real de Lircay).
-   "real" = gasto contable de los meses ya cerrados; se reemplaza en "Editar presupuesto" o cargando un CSV. */
+/* Presupuesto de temporada (jul 2026 – jun 2027) en USD por cuenta, con TC de presupuesto.
+   La estructura de cuentas y grupos sigue el control de presupuesto de Lircay, pero los MONTOS SON DE EJEMPLO
+   (inventados para la demostración). Los reales se cargan con un CSV y quedan solo en el navegador. */
 const MESES_TEMP = ['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06'];
 const MES_ACTUAL = iso(new Date()).slice(0,7);
 const nombreMes = m => { const [y,mm] = m.split('-').map(Number); return `${MESES[mm-1].slice(0,3).toLowerCase()} ${String(y).slice(2)}`; };
+const fmtUSD = v => v==null||isNaN(v) ? '—' : (Math.round(v) < 0 ? '-US$' : 'US$') + Math.abs(Math.round(v)).toLocaleString('es-CL');
+const MAPA_DEF = { 'Aplicación fitosanitaria':'CTA', 'Herbicida':'WC', 'Control de sierpes':'CTL', 'Fertirriego':'FP', 'Riego':'MTR', 'Poda':'CTL',
+                   'Mantención':'RR', 'Limpieza y despeje':'CTL', 'Monitoreo':'TC', 'Cosecha':'CC', 'Otra':'' };
 function pptoEjemplo(){
-  //            categoría                    total temporada   perfil mensual (jul → jun)
-  const base = [['Aplicación fitosanitaria', 18000000, [0,1,2,3,3,3,2,1,1,1,0,0]],
-                ['Herbicida',                 9000000, [0,2,2,2,1,1,0,0,1,1,0,0]],
-                ['Control de sierpes',        4800000, [0,0,0,1,2,2,2,1,0,0,0,0]],
-                ['Fertirriego',              12000000, [0,0,1,2,3,3,3,2,1,0,0,0]],
-                ['Riego',                     6000000, [0,0,0,1,2,2,2,2,1,0,0,0]],
-                ['Poda',                      7200000, [3,2,0,0,0,0,0,0,0,0,1,2]],
-                ['Mantención',                4800000, [1,1,1,1,1,1,1,1,1,1,1,1]],
-                ['Limpieza y despeje',        2400000, [1,1,1,1,1,1,1,1,1,1,1,1]],
-                ['Monitoreo',                 1800000, [1,1,1,1,1,1,1,1,1,1,1,1]],
-                ['Cosecha',                  15000000, [0,0,0,0,0,0,0,2,3,0,0,0]]];
-  const ppto = {}, real = {};
-  base.forEach(([cat, total, perfil], i) => {
-    const suma = perfil.reduce((a,b)=>a+b,0); ppto[cat] = {}; real[cat] = {};
+  const PLANO = [1,1,1,1,1,1,1,1,1,1,1,1];
+  //  código, cuenta, grupo, moneda de origen, total temporada USD (EJEMPLO), perfil mensual jul → jun
+  const C = [
+    ['SL','Full-Time Salaries + SS/Ins','REMUNERACIONES','CLP',300000,PLANO],
+    ['MHM','Management Fee','REMUNERACIONES','USD',72000,PLANO],
+    ['SC','Supplemental Insurance','REMUNERACIONES','CLP',5000,PLANO],
+    ['AD','Professional Services (Audit + Legal + Banking)','OPEX G&A','CLP',60000,PLANO],
+    ['BPO','BPO Monthly Fees','OPEX G&A','CLP',30000,PLANO],
+    ['CA','Canal Association and water rights','OPEX G&A','CLP',8000,[0,0,1,0,0,1,0,0,1,0,0,1]],
+    ['SG','Security & Orchard Control','OPEX G&A','CLP',10000,PLANO],
+    ['OF','Office Supplies & Materials','OPEX G&A','CLP',4000,PLANO],
+    ['FP','Fertigation Product','OPEX AGRÍCOLA','CLP',170000,[0,0,1,2,3,3,3,2,1,0,0,0]],
+    ['WC','Herbicide and Weed Control','OPEX AGRÍCOLA','CLP',120000,[0,2,2,2,1,1,0,0,1,1,0,0]],
+    ['FF','Foliar Feeding Product','OPEX AGRÍCOLA','CLP',130000,[0,0,1,2,3,3,2,1,0,0,0,0]],
+    ['PO','Organic Inputs','OPEX AGRÍCOLA','CLP',100000,[0,1,2,2,2,1,1,0,0,0,0,0]],
+    ['CB','Fuel/Gasoline','OPEX AGRÍCOLA','CLP',40000,PLANO],
+    ['EE','Electricity','OPEX AGRÍCOLA','CLP',60000,[1,1,1,2,2,3,3,3,2,1,1,1]],
+    ['RR','Vehicle Repairs & Maintenance','OPEX AGRÍCOLA','CLP',15000,PLANO],
+    ['CC','Harvesting Contractor','OPEX AGRÍCOLA','CLP',260000,[0,0,0,0,0,0,0,2,3,0,0,0]],
+    ['CTA','Application Contractor','OPEX AGRÍCOLA','CLP',140000,[0,1,2,3,3,3,2,1,1,0,0,0]],
+    ['CTL','Labor Contractor','OPEX AGRÍCOLA','CLP',120000,[3,2,0,1,2,2,1,0,0,0,1,2]],
+    ['TC','Technical Consulting','OPEX AGRÍCOLA','CLP',10000,PLANO],
+    ['MTR','Irrigation Maintenance & Repairs','OPEX AGRÍCOLA','CLP',6000,[0,0,0,1,1,1,1,1,1,0,0,0]],
+    ['MQ','Machinery','Capital Expenditures','CLP',10000,[0,0,0,1,0,0,0,0,0,0,0,0]],
+    ['CI','Constructions and Installations','Capital Expenditures','CLP',20000,[0,0,0,0,1,1,0,0,0,0,0,0]],
+    ['PT','2026 Planting','Capital Expenditures','CLP',50000,[2,2,0,0,0,0,0,0,0,0,0,1]],
+  ];
+  const ppto = {}, real = {}, clp = {}, cuentas = [];
+  const corte = MESES_TEMP.indexOf('2026-09');   // gasto contable de ejemplo cargado hasta septiembre (como un control con desfase)
+  C.forEach(([cod, cuenta, grupo, moneda, total, perfil], i) => {
+    cuentas.push({ cod, cuenta, grupo, moneda }); ppto[cod] = {}; real[cod] = {};
+    const suma = perfil.reduce((a,b)=>a+b,0);
     MESES_TEMP.forEach((m,j) => {
-      ppto[cat][m] = Math.round(total*perfil[j]/suma/1000)*1000;
-      if(m < MES_ACTUAL) real[cat][m] = Math.round(ppto[cat][m]*(0.9 + ((i*7+j*3)%5)*0.06)/1000)*1000;  // variación ±10% de ejemplo
+      ppto[cod][m] = Math.round(total*perfil[j]/suma);
+      if(j <= corte) real[cod][m] = Math.round(ppto[cod][m]*(0.88 + ((i*7+j*3)%5)*0.06));   // variación de ejemplo
     });
+    if(moneda === 'CLP'){ const r = Object.values(real[cod]).reduce((a,b)=>a+b,0); clp[cod] = Math.round(r*(940 + (i%4)*10)); }  // pesos de ejemplo (TC implícito 940–970)
   });
-  return { ejemplo:true, ppto, real };
+  return { version:2, ejemplo:true, tcPpto:900, cuentas, ppto, real, clp, mapa:{...MAPA_DEF} };
 }
 function cargar(){
   try{ const s = localStorage.getItem(STORE_KEY); if(s) return conDefaults(JSON.parse(s)); }catch(e){ /* almacenamiento no disponible */ }
@@ -710,89 +801,261 @@ function renderCumpl(){
   document.getElementById('cumpl').innerHTML = html;
 }
 
-/* ---------- Presupuesto de temporada y proyección de cierre (pestaña Presupuesto) ---------- */
+/* ---------- Presupuesto de temporada y proyección de cierre en USD por cuenta (pestaña Presupuesto) ---------- */
+const SIN_CUENTA = '__SIN';
+function dolarHoy(){ return EXT.ind?.dolar?.valor || null; }
+// Convierte el monto de una labor a USD (al dólar del día) y entrega también su valor en pesos si se origina en pesos o UF
+function montoUSD(monto, moneda){
+  const tc = dolarHoy() || S.ppto.tcPpto;
+  if(monto == null || monto === '') return null;
+  if(moneda === 'USD') return { usd:Number(monto), clp:0 };
+  if(moneda === 'CLP') return { usd:Number(monto)/tc, clp:Number(monto) };
+  if(moneda === 'UF'){ if(!EXT.ind) return null; const c = Number(monto)*EXT.ind.uf.valor; return { usd:c/tc, clp:c }; }
+  return null;
+}
+// Cuántas cuentas traen gasto contable distinto de cero en un mes
+const cuentasConReal = m => S.ppto.cuentas.filter(c => Number(S.ppto.real[c.cod]?.[m]) || 0).length;
+function corteAuto(){
+  // Último mes de la temporada con gasto contable cargado en alguna cuenta
+  let k = -1;
+  MESES_TEMP.forEach((m,j) => { if(S.ppto.cuentas.some(c => { const v = S.ppto.real[c.cod]?.[m]; return v !== undefined && v !== null && v !== ''; })) k = j; });
+  return k;
+}
+function corteContable(){
+  // El usuario puede fijar el mes de cierre contable (por ejemplo, si el último mes está cargado a medias)
+  //   corte null/undefined = automático · '' = ninguno · 'AAAA-MM' = ese mes
+  const c = S.ppto.corte;
+  if(c == null) return corteAuto();
+  return c === '' ? -1 : MESES_TEMP.indexOf(c);
+}
 function calcCierre(){
-  // Por categoría y mes: presupuesto, real, comprometido y proyección
-  const cats = [...new Set([...Object.keys(S.ppto.ppto), ...S.labores.map(l => l.categoria)])];
-  const R = {}; let sinConv = 0;
-  cats.forEach(c => { R[c] = {}; MESES_TEMP.forEach(m => R[c][m] = { ppto: Number(S.ppto.ppto[c]?.[m]) || 0, realPlan:0, comp:0 }); });
+  const P = S.ppto, corte = corteContable(), R = {}; let sinConv = 0, clpPlan = 0;
+  const cuentas = [...P.cuentas];
+  const cod = l => { const c = P.mapa[l.categoria]; return c && P.cuentas.some(x => x.cod === c) ? c : SIN_CUENTA; };
+  if(S.labores.some(l => cod(l) === SIN_CUENTA)) cuentas.push({ cod:SIN_CUENTA, cuenta:'Labores sin cuenta asignada', grupo:'SIN CUENTA', moneda:'CLP' });
+  cuentas.forEach(c => { R[c.cod] = {}; MESES_TEMP.forEach(m => R[c.cod][m] = { ppto: Number(P.ppto[c.cod]?.[m]) || 0, realPlan:0, comp:0 }); });
   S.labores.forEach(l => {
-    const m = l.fecha.slice(0,7); if(!R[l.categoria]?.[m]) return;
-    const p = aCLP(l.monto, l.moneda); if(p == null){ sinConv++; return; }
-    const x = R[l.categoria][m];
-    if(l.estado === 'Cumplida') x.realPlan += l.montoReal != null ? Number(l.montoReal) : p;
-    else if(l.estado === 'Parcial') x.realPlan += Number(l.montoReal) || 0;
-    else if(l.estado === 'Planificada') x.comp += p;              // incluye atrasadas: siguen pendientes
+    const m = l.fecha.slice(0,7), j = MESES_TEMP.indexOf(m); if(j < 0 || j <= corte) return;   // meses con gasto contable: ya está en la contabilidad
+    const x = R[cod(l)][m];
+    if(l.estado === 'Cumplida' || l.estado === 'Parcial'){
+      const base = l.montoReal != null ? { usd:Number(l.montoReal)/(dolarHoy()||P.tcPpto), clp:Number(l.montoReal) } : (l.estado === 'Cumplida' ? montoUSD(l.monto, l.moneda) : { usd:0, clp:0 });
+      if(!base){ sinConv++; return; } x.realPlan += base.usd; clpPlan += base.clp;
+    }else if(l.estado === 'Planificada'){
+      const v = montoUSD(l.monto, l.moneda); if(!v){ sinConv++; return; } x.comp += v.usd; clpPlan += v.clp;
+    }
   });
-  cats.forEach(c => MESES_TEMP.forEach(m => {
-    const x = R[c][m], cont = S.ppto.real[c]?.[m];
-    if(m < MES_ACTUAL){ x.real = (cont !== undefined && cont !== null && cont !== '') ? Number(cont) : x.realPlan; x.comp = 0; x.proy = x.real; }
+  cuentas.forEach(c => MESES_TEMP.forEach((m,j) => {
+    const x = R[c.cod][m];
+    if(j <= corte){ x.real = Number(P.real[c.cod]?.[m]) || 0; x.comp = 0; x.proy = x.real; }
     else { x.real = x.realPlan; x.proy = Math.max(x.ppto, x.real + x.comp); }
   }));
-  return { R, cats, sinConv };
+  const tot = {}; cuentas.forEach(c => { const t = { ppto:0, real:0, comp:0, proy:0 }; MESES_TEMP.forEach(m => { for(const k in t) t[k] += R[c.cod][m][k]; }); tot[c.cod] = t; });
+  return { R, cuentas, tot, corte, sinConv, clpPlan };
+}
+const sumaT = ts => ts.reduce((a,t) => ({ ppto:a.ppto+t.ppto, real:a.real+t.real, comp:a.comp+t.comp, proy:a.proy+t.proy }), { ppto:0, real:0, comp:0, proy:0 });
+function celdasDesv(t){
+  const d = t.proy - t.ppto, pc = t.ppto ? d/t.ppto*100 : null, cl = d > 0.5 ? 'neg' : d < -0.5 ? 'pos' : '';
+  return `<td class="n ${cl}">${d>0.5?'+':''}${fmtUSD(d)}</td><td class="n ${cl}">${pc==null?'—':(pc>0?'+':'')+fmtNum(pc,1)+'%'}</td>`;
 }
 function renderCierre(){
-  const { R, cats, sinConv } = calcCierre();
-  document.getElementById('pptoInfo').innerHTML = (S.ppto.ejemplo ? '<span class="tag ej">ejemplo</span> Presupuesto y gasto contable <b>de ejemplo</b> (montos inventados para la demostración, no son los de Lircay). Se reemplazan en "Editar presupuesto" o cargando un CSV. ' : '') +
-    `Temporada jul 2026 – jun 2027, en pesos. Meses cerrados: gasto contable. Mes en curso (${nombreMes(MES_ACTUAL)}) y siguientes: lo ejecutado y planificado en el planificador.`;
-  const tot = { ppto:0, real:0, comp:0, proy:0 };
-  const filas = cats.map(c => {
-    const t = { ppto:0, real:0, comp:0, proy:0 }; MESES_TEMP.forEach(m => { for(const k in t) t[k] += R[c][m][k]; });
-    for(const k in tot) tot[k] += t[k]; return [c, t];
-  }).filter(([,t]) => t.ppto || t.real || t.comp).sort((a,b) => b[1].ppto - a[1].ppto);
-  const desv = t => { const d = t.proy - t.ppto, pc = t.ppto ? d/t.ppto*100 : null;
-    return `<td class="n ${d>0?'neg':d<0?'pos':''}">${d>0?'+':''}${fmtCLP(d)}</td><td class="n ${d>0?'neg':d<0?'pos':''}">${pc==null?'—':(pc>0?'+':'')+fmtNum(pc,1)+'%'}</td>`; };
+  const C = calcCierre(), { R, cuentas, tot, corte, sinConv } = C, P = S.ppto, dh = dolarHoy();
+  const solo = document.getElementById('soloMov').checked;
+  document.getElementById('tcPpto').value = P.tcPpto;
+  const ca = corteAuto(), cs = document.getElementById('corteSel');
+  cs.innerHTML = `<option value="auto">Automático${ca >= 0 ? ` (${nombreMes(MESES_TEMP[ca])})` : ' (sin datos)'}</option><option value="none">Ninguno: usar solo el planificador</option>` +
+    MESES_TEMP.filter(m => m < MES_ACTUAL).map(m => `<option value="${m}">${nombreMes(m)} · ${cuentasConReal(m)} cuentas con gasto</option>`).join('');
+  cs.value = P.corte == null ? 'auto' : P.corte === '' ? 'none' : P.corte;
+  document.getElementById('tcHoy').innerHTML = dh ? `Dólar observado hoy: <b>$${fmtNum(dh,2)}</b> (mindicador.cl). Las labores en pesos se pasan a USD con este valor.` : 'Sin dólar del día: las labores en pesos se pasan a USD con el TC del presupuesto.';
+  document.getElementById('pptoInfo').innerHTML = (P.ejemplo ? '<span class="tag ej">ejemplo</span> Cuentas y grupos según el control de presupuesto de Lircay, pero con <b>montos de ejemplo</b> (inventados para la demostración). Los reales se cargan con un CSV y quedan solo en este navegador. ' : '') +
+    (corte >= 0 ? `Gasto contable cargado hasta <b>${nombreMes(MESES_TEMP[corte])}</b>. Desde ${nombreMes(MESES_TEMP[corte+1] || MESES_TEMP[11])} se usa lo ejecutado y planificado en el planificador.` : 'Sin gasto contable cargado: todo el real sale del planificador.');
+  const grupos = [...new Set(cuentas.map(c => c.grupo))], T = sumaT(Object.values(tot)), dT = T.proy - T.ppto;
   const tile = (lbl, val, src, cls='') => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="src">${src}</div></div>`;
-  const dT = tot.proy - tot.ppto;
+  const enCLP = v => dh ? ` · ≈ ${fmtCLP(v*dh)}` : '';
+  let filas = '';
+  grupos.forEach(g => {
+    const cs = cuentas.filter(c => c.grupo === g), tg = sumaT(cs.map(c => tot[c.cod]));
+    filas += `<tr class="grp"><td><b>${esc(g)}</b></td><td class="n"><b>${fmtUSD(tg.ppto)}</b></td><td class="n"><b>${fmtUSD(tg.real)}</b></td><td class="n"><b>${fmtUSD(tg.comp)}</b></td><td class="n"><b>${fmtUSD(tg.proy)}</b></td>${celdasDesv(tg)}</tr>`;
+    cs.filter(c => !solo || Math.round(tot[c.cod].ppto) || Math.round(tot[c.cod].real) || Math.round(tot[c.cod].comp))
+      .forEach(c => { const t = tot[c.cod]; filas += `<tr><td style="padding-left:18px"><span class="note">${esc(c.cod===SIN_CUENTA?'':c.cod)}</span> ${esc(c.cuenta)}</td><td class="n">${fmtUSD(t.ppto)}</td><td class="n">${fmtUSD(t.real)}</td><td class="n">${fmtUSD(t.comp)}</td><td class="n">${fmtUSD(t.proy)}</td>${celdasDesv(t)}</tr>`; });
+  });
   document.getElementById('cierre').innerHTML = `<div class="mini">
-      ${tile('Presupuesto temporada', fmtCLP(tot.ppto), 'jul 2026 – jun 2027')}
-      ${tile('Real a la fecha', fmtCLP(tot.real), tot.ppto ? `${fmtNum(tot.real/tot.ppto*100,0)}% del presupuesto` : '')}
-      ${tile('Comprometido', fmtCLP(tot.comp), 'labores planificadas pendientes')}
-      ${tile('Proyección de cierre', fmtCLP(tot.proy), 'real + lo que falta')}
-      ${tile('Desviación proyectada', (dT>0?'+':'')+fmtCLP(dT), tot.ppto ? `${dT>0?'+':''}${fmtNum(dT/tot.ppto*100,1)}% · ${dT>0?'sobre':'bajo'} presupuesto` : '', dT>0?'neg':'pos')}
+      ${tile('Presupuesto temporada', fmtUSD(T.ppto), `TC ppto $${fmtNum(P.tcPpto,0)}`)}
+      ${tile('Real a la fecha', fmtUSD(T.real), T.ppto ? `${fmtNum(T.real/T.ppto*100,0)}% del presupuesto` : '')}
+      ${tile('Comprometido', fmtUSD(T.comp), 'labores planificadas pendientes' + enCLP(T.comp))}
+      ${tile('Proyección de cierre', fmtUSD(T.proy), 'real + lo que falta')}
+      ${tile('Desviación proyectada', (dT>0.5?'+':'')+fmtUSD(dT), T.ppto ? `${dT>0?'+':''}${fmtNum(dT/T.ppto*100,1)}% · ${dT>0?'sobre':'bajo'} presupuesto` : '', dT>0.5?'neg':'pos')}
     </div>
-    <table><thead><tr><th>Categoría</th><th class="n">Presupuesto</th><th class="n">Real a la fecha</th><th class="n">Comprometido</th><th class="n">Proyección cierre</th><th class="n">Desviación</th><th class="n">%</th></tr></thead>
-    <tbody>${filas.map(([c,t]) => `<tr><td>${esc(c)}</td><td class="n">${fmtCLP(t.ppto)}</td><td class="n">${fmtCLP(t.real)}</td><td class="n">${fmtCLP(t.comp)}</td><td class="n">${fmtCLP(t.proy)}</td>${desv(t)}</tr>`).join('')}
-    <tr class="tot"><td>Total</td><td class="n">${fmtCLP(tot.ppto)}</td><td class="n">${fmtCLP(tot.real)}</td><td class="n">${fmtCLP(tot.comp)}</td><td class="n">${fmtCLP(tot.proy)}</td>${desv(tot)}</tr></tbody></table>
-    <p class="note"><b>Cómo se proyecta:</b> en los meses cerrados se toma el gasto real. En el mes en curso y los siguientes se toma lo presupuestado, salvo que lo ya ejecutado más lo planificado lo supere; en ese caso se proyecta esto último. Desviación positiva (rojo) = se gastaría más de lo presupuestado; negativa (verde) = menos. Una labor "No cumplida" libera su monto del mes; una reprogramada lo mueve al mes de su nueva fecha.</p>
-    ${sinConv ? `<div class="err-box">${sinConv} labor(es) en UF/USD no se incluyeron porque no hay conexión con mindicador.cl.</div>` : ''}`;
+    <table><thead><tr><th>Grupo / cuenta</th><th class="n">Presupuesto</th><th class="n">Real a la fecha</th><th class="n">Comprometido</th><th class="n">Proyección cierre</th><th class="n">Desviación</th><th class="n">%</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td>Total</td><td class="n">${fmtUSD(T.ppto)}</td><td class="n">${fmtUSD(T.real)}</td><td class="n">${fmtUSD(T.comp)}</td><td class="n">${fmtUSD(T.proy)}</td>${celdasDesv(T)}</tr></tbody></table>
+    <p class="note"><b>Cómo se proyecta:</b> hasta el último mes con gasto contable se toma ese gasto. En los meses siguientes se toma lo presupuestado, salvo que lo ejecutado más lo planificado en el planificador lo supere. Desviación positiva (rojo) = se gastaría más de lo presupuestado; negativa (verde) = menos. Una labor "No cumplida" libera su monto; una reprogramada lo mueve al mes de su nueva fecha.</p>
+    ${sinConv ? `<div class="err-box">${sinConv} labor(es) en UF no se incluyeron porque no hay conexión con mindicador.cl.</div>` : ''}`;
   // Detalle mensual
   const sel = document.getElementById('pCat'), v = sel.value;
-  sel.innerHTML = '<option value="">Todas las categorías</option>' + filas.map(([c]) => `<option>${esc(c)}</option>`).join(''); sel.value = filas.some(([c]) => c===v) ? v : '';
-  const usar = sel.value ? [sel.value] : cats;
+  sel.innerHTML = '<option value="">Todas las cuentas</option>' + grupos.map(g => `<optgroup label="${esc(g)}"><option value="g:${esc(g)}">Todo ${esc(g)}</option>` +
+    cuentas.filter(c => c.grupo === g).map(c => `<option value="c:${esc(c.cod)}">${esc(c.cuenta)}</option>`).join('') + '</optgroup>').join('');
+  sel.value = [...sel.options].some(o => o.value === v) ? v : '';
+  const usar = !sel.value ? cuentas : sel.value.startsWith('g:') ? cuentas.filter(c => c.grupo === sel.value.slice(2)) : cuentas.filter(c => c.cod === sel.value.slice(2));
   let acP = 0, acY = 0;
-  const filasM = MESES_TEMP.map(m => {
-    const t = { ppto:0, real:0, comp:0, proy:0 }; usar.forEach(c => { for(const k in t) t[k] += R[c][m][k]; });
-    acP += t.ppto; acY += t.proy; const d = t.proy - t.ppto, act = m === MES_ACTUAL ? ' class="mes-act"' : '';
-    return `<tr><td${act}>${nombreMes(m)}${m < MES_ACTUAL ? ' <span class="note">cerrado</span>' : m === MES_ACTUAL ? ' <span class="note">en curso</span>' : ''}</td><td class="n">${fmtCLP(t.ppto)}</td><td class="n">${fmtCLP(t.real)}</td><td class="n">${fmtCLP(t.comp)}</td><td class="n">${fmtCLP(t.proy)}</td><td class="n ${d>0?'neg':d<0?'pos':''}">${d>0?'+':''}${fmtCLP(d)}</td><td class="n">${fmtCLP(acP)}</td><td class="n">${fmtCLP(acY)}</td></tr>`;
+  const filasM = MESES_TEMP.map((m,j) => {
+    const t = sumaT(usar.map(c => R[c.cod][m])); acP += t.ppto; acY += t.proy;
+    const d = t.proy - t.ppto, et = j <= corte ? 'gasto contable' : m < MES_ACTUAL ? 'sin cierre contable' : m === MES_ACTUAL ? 'en curso' : '';
+    return `<tr><td${m === MES_ACTUAL ? ' class="mes-act"' : ''}>${nombreMes(m)} <span class="note">${et}</span></td><td class="n">${fmtUSD(t.ppto)}</td><td class="n">${fmtUSD(t.real)}</td><td class="n">${fmtUSD(t.comp)}</td><td class="n">${fmtUSD(t.proy)}</td><td class="n ${d>0.5?'neg':d<-0.5?'pos':''}">${d>0.5?'+':''}${fmtUSD(d)}</td><td class="n">${fmtUSD(acP)}</td><td class="n">${fmtUSD(acY)}</td></tr>`;
   }).join('');
   document.getElementById('cierreMes').innerHTML = `<table><thead><tr><th>Mes</th><th class="n">Presupuesto</th><th class="n">Real</th><th class="n">Comprometido</th><th class="n">Proyección</th><th class="n">Desviación</th><th class="n">Ppto. acumulado</th><th class="n">Proy. acumulada</th></tr></thead><tbody>${filasM}</tbody></table>`;
-  renderPptoGrid();
+  renderEfectoTc(C); renderMapa(); renderPptoGrid();
 }
+function renderEfectoTc(C){
+  const P = S.ppto, tc = P.tcPpto, dh = dolarHoy(), box = document.getElementById('efectoTc');
+  const filas = P.cuentas.filter(c => c.moneda !== 'USD' && P.clp?.[c.cod]).map(c => {
+    const usd = MESES_TEMP.reduce((a,m,j) => a + (j <= C.corte ? Number(P.real[c.cod]?.[m]) || 0 : 0), 0), clp = Number(P.clp[c.cod]);
+    return { c, usd, clp, aTc: clp/tc, ef: usd - clp/tc, tci: usd ? clp/usd : null };
+  }).filter(x => x.usd);
+  const t = filas.reduce((a,x) => ({ usd:a.usd+x.usd, clp:a.clp+x.clp, aTc:a.aTc+x.aTc, ef:a.ef+x.ef }), { usd:0, clp:0, aTc:0, ef:0 });
+  let html = '';
+  if(filas.length){
+    const top = [...filas].sort((a,b) => Math.abs(b.ef) - Math.abs(a.ef)).slice(0,6);
+    html += `<p class="note"><b>Gasto contable</b> (cuentas pagadas en pesos): cuánto cambió el gasto en USD por pagar a un dólar distinto del TC del presupuesto ($${fmtNum(tc,0)}).</p>
+      <table><thead><tr><th>Cuenta</th><th class="n">Real USD</th><th class="n">A TC ppto</th><th class="n">Efecto TC</th><th class="n">TC implícito</th></tr></thead><tbody>` +
+      top.map(x => `<tr><td>${esc(x.c.cuenta)}</td><td class="n">${fmtUSD(x.usd)}</td><td class="n">${fmtUSD(x.aTc)}</td><td class="n ${x.ef<0?'pos':x.ef>0?'neg':''}">${fmtUSD(x.ef)}</td><td class="n">${x.tci?'$'+fmtNum(x.tci,0):'—'}</td></tr>`).join('') +
+      `<tr class="tot"><td>Total${filas.length > top.length ? ` (${filas.length} cuentas)` : ''}</td><td class="n">${fmtUSD(t.usd)}</td><td class="n">${fmtUSD(t.aTc)}</td><td class="n ${t.ef<0?'pos':t.ef>0?'neg':''}">${fmtUSD(t.ef)}</td><td class="n">${t.usd?'$'+fmtNum(t.clp/t.usd,0):'—'}</td></tr></tbody></table>
+      <p class="note">Negativo (verde) = el dólar estuvo más caro que el del presupuesto, así que el gasto en pesos costó menos en USD. Ese ahorro no es eficiencia operativa.</p>`;
+  }else html += '<p class="note">Sin gasto en pesos cargado por cuenta: el CSV puede traerlo en filas "gasto_clp" para calcular el efecto del dólar en el gasto contable.</p>';
+  if(C.clpPlan && dh){
+    const ef = C.clpPlan/dh - C.clpPlan/tc;
+    html += `<p class="note" style="margin-top:10px"><b>Labores del planificador</b> (ejecutadas y comprometidas en pesos, desde el último mes contable): ${fmtCLP(C.clpPlan)} equivalen a ${fmtUSD(C.clpPlan/dh)} al dólar de hoy y a ${fmtUSD(C.clpPlan/tc)} al TC del presupuesto. Efecto TC: <b class="${ef<0?'pos':'neg'}">${fmtUSD(ef)}</b>.</p>`;
+  }
+  box.innerHTML = html;
+}
+function renderMapa(){
+  const P = S.ppto, opts = c => `<option value="">(sin cuenta)</option>` + P.cuentas.map(x => `<option value="${esc(x.cod)}" ${x.cod===P.mapa[c]?'selected':''}>${esc(x.cod)} · ${esc(x.cuenta)}</option>`).join('');
+  document.getElementById('mapa').innerHTML = `<table><thead><tr><th>Categoría del planificador</th><th>Cuenta del presupuesto</th></tr></thead><tbody>` +
+    CATEGORIAS.map(c => `<tr><td>${esc(c)}</td><td><select data-cat="${esc(c)}" onchange="setMapa(this)" style="max-width:260px">${opts(c)}</select></td></tr>`).join('') + '</tbody></table>';
+}
+function setMapa(sel){ S.ppto.mapa[sel.dataset.cat] = sel.value; guardar(); renderCierre(); renderPend(); }
 function renderPptoGrid(){
-  const tipo = document.getElementById('eTipo').value, cats = Object.keys(S.ppto.ppto).length ? Object.keys(S.ppto.ppto) : CATEGORIAS.filter(c => c!=='Otra');
-  const src = tipo === 'ppto' ? S.ppto.ppto : S.ppto.real;
-  document.getElementById('pptoGrid').innerHTML = `<table class="ppto-grid"><thead><tr><th>Categoría</th>${MESES_TEMP.map(m => `<th class="n">${nombreMes(m)}</th>`).join('')}</tr></thead><tbody>` +
-    cats.map(c => `<tr><td>${esc(c)}</td>${MESES_TEMP.map(m => {
-      const bloqueado = tipo === 'real' && m >= MES_ACTUAL, v = src[c]?.[m];
-      return `<td><input type="number" min="0" step="1000" value="${v ?? ''}" data-c="${esc(c)}" data-m="${m}" ${bloqueado ? 'disabled title="Mes abierto: el gasto sale de las labores del planificador"' : ''} onchange="setPpto(this)"></td>`;
+  if(!document.getElementById('pptoEdit').open) return;   // solo se dibuja cuando está abierto
+  const tipo = document.getElementById('eTipo').value, P = S.ppto, src = tipo === 'ppto' ? P.ppto : P.real;
+  document.getElementById('pptoGrid').innerHTML = `<table class="ppto-grid"><thead><tr><th>Cuenta</th>${MESES_TEMP.map(m => `<th class="n">${nombreMes(m)}</th>`).join('')}</tr></thead><tbody>` +
+    P.cuentas.map(c => `<tr><td title="${esc(c.grupo)}">${esc(c.cod)} · ${esc(c.cuenta)}</td>${MESES_TEMP.map(m => {
+      const bloqueado = tipo === 'real' && m >= MES_ACTUAL, v = src[c.cod]?.[m];
+      return `<td><input type="number" min="0" step="1" value="${v != null ? Math.round(v) : ''}" data-c="${esc(c.cod)}" data-m="${m}" ${bloqueado ? 'disabled title="Mes abierto: el gasto sale de las labores del planificador"' : ''} onchange="setPpto(this)"></td>`;
     }).join('')}</tr>`).join('') + '</tbody></table>';
 }
 function setPpto(inp){
-  const tipo = document.getElementById('eTipo').value, cat = inp.dataset.c, mes = inp.dataset.m, v = inp.value;
-  const obj = tipo === 'ppto' ? S.ppto.ppto : S.ppto.real; obj[cat] ||= {};
-  if(v === '') delete obj[cat][mes]; else obj[cat][mes] = Number(v);
-  S.ppto.ejemplo = false; guardar(); renderCierre();
+  const tipo = document.getElementById('eTipo').value, cod = inp.dataset.c, mes = inp.dataset.m, v = inp.value;
+  const obj = tipo === 'ppto' ? S.ppto.ppto : S.ppto.real; obj[cod] ||= {};
+  if(v === '') delete obj[cod][mes]; else obj[cod][mes] = Number(v);
+  S.ppto.ejemplo = false; guardar(); renderCierre(); renderPend();
 }
+const numCsv = v => { const s = String(v ?? '').trim(); if(!s) return null;
+  if(/^-?\d+(\.\d+)?$/.test(s)) return Number(s);                                   // 1234 o 1234.56
+  const n = Number(s.replace(/[^\d,-]/g,'').replace(',','.')); return isNaN(n) ? null : n; };   // 1.234.567,89
+function importarPptoCsv(txt){
+  const filas = leerCsv(txt), enc = (filas[0]||[]).map(normCol), col = n => enc.indexOf(n);
+  const iC = col('CODIGO'), iN = col('CUENTA'), iG = col('GRUPO'), iM = col('MONEDA'), iT = col('TIPO'), iTot = col('TOTAL'), meses = MESES_TEMP.map(m => col(m));
+  if(iC < 0 || iT < 0 || meses.every(i => i < 0)) throw new Error('el CSV debe tener las columnas codigo; cuenta; grupo; moneda; tipo; 2026-07 … 2027-06; total (descarga el CSV para ver el formato)');
+  const n = { version:2, ejemplo:false, tcPpto:S.ppto.tcPpto, cuentas:[], ppto:{}, real:{}, clp:{}, mapa:{} };
+  filas.slice(1).forEach(f => {
+    const tipo = normCol(f[iT]), cod = String(f[iC] ?? '').trim();
+    if(tipo === 'TC_PRESUPUESTO'){ const v = numCsv(f[iTot]); if(v) n.tcPpto = v; return; }
+    if(!cod) return;
+    if(!n.cuentas.some(c => c.cod === cod)) n.cuentas.push({ cod, cuenta: String(f[iN] ?? cod).trim(), grupo: iG >= 0 && f[iG] ? String(f[iG]).trim() : 'SIN GRUPO', moneda: iM >= 0 && /USD/i.test(f[iM]) ? 'USD' : 'CLP' });
+    if(tipo === 'GASTO_CLP'){ const v = numCsv(f[iTot]); if(v != null) n.clp[cod] = v; return; }
+    const k = /REAL|GASTO|CONTAB/.test(tipo) ? 'real' : 'ppto'; n[k][cod] ||= {};
+    MESES_TEMP.forEach((m,j) => { const v = meses[j] >= 0 ? numCsv(f[meses[j]]) : null; if(v != null && (k === 'ppto' || m < MES_ACTUAL)) n[k][cod][m] = v; });
+  });
+  if(!n.cuentas.length) throw new Error('el CSV no trae cuentas');
+  CATEGORIAS.forEach(c => { const prev = S.ppto.mapa?.[c]; n.mapa[c] = n.cuentas.some(x => x.cod === prev) ? prev : (n.cuentas.some(x => x.cod === MAPA_DEF[c]) ? MAPA_DEF[c] : ''); });
+  return n;
+}
+function exportarPptoCsv(){
+  const P = S.ppto, q = v => `"${String(v ?? '').replace(/"/g,'""')}"`, filas = [['codigo','cuenta','grupo','moneda','tipo',...MESES_TEMP,'total'].join(';')];
+  P.cuentas.forEach(c => {
+    [['ppto','presupuesto'],['real','real']].forEach(([k,nom]) => { const vs = MESES_TEMP.map(m => P[k][c.cod]?.[m]); filas.push([c.cod, c.cuenta, c.grupo, c.moneda, nom, ...vs.map(v => v != null ? Math.round(v) : ''), Math.round(vs.reduce((a,b)=>a+(Number(b)||0),0))].map(q).join(';')); });
+    if(P.clp?.[c.cod] != null) filas.push([c.cod, c.cuenta, c.grupo, c.moneda, 'gasto_clp', ...MESES_TEMP.map(() => ''), Math.round(P.clp[c.cod])].map(q).join(';'));
+  });
+  filas.push(['', '', '', '', 'tc_presupuesto', ...MESES_TEMP.map(() => ''), P.tcPpto].map(q).join(';'));
+  descargar('presupuesto_temporada_lircay.csv', '﻿' + filas.join('\n'), 'text/csv');
+}
+
+/* ---------- Pendientes por resolver (pestaña Pendientes) ---------- */
+const AREAS = ['Planificación','Presupuesto','Compras','Riego','Administración','Otro'];
+const PRIOR = { Alta:0, Media:1, Baja:2 };
+function calcAvisos(){
+  const hoyS = iso(new Date()), en7 = iso(addDays(new Date(),7)), av = [];
+  const atr = S.labores.filter(l => l.estado === 'Planificada' && l.fecha < hoyS);
+  if(atr.length) av.push({ prioridad:'Alta', area:'Planificación', titulo:`Cerrar ${atr.length} labor(es) con fecha pasada sin resultado`, detalle: atr.slice(0,3).map(l => `${fechaCorta(l.fecha)} ${l.descripcion}`).join(' · ') + (atr.length > 3 ? '…' : '') });
+  const ries = S.labores.filter(l => l.sensible && l.estado === 'Planificada' && l.fecha >= hoyS && l.fecha <= en7 && riesgoClima(l.fecha));
+  if(ries.length) av.push({ prioridad:'Alta', area:'Planificación', titulo:`Revisar ${ries.length} labor(es) sensibles con riesgo climático en los próximos 7 días`, detalle: ries.slice(0,3).map(l => `${fechaCorta(l.fecha)} ${l.descripcion} (${riesgoClima(l.fecha)})`).join(' · ') });
+  const sinC = S.labores.filter(l => l.sinCosto && l.estado === 'Planificada');
+  if(sinC.length) av.push({ prioridad:'Media', area:'Presupuesto', titulo:`Asignar costo a ${sinC.length} aplicación(es) importadas de AgroTT`, detalle:'Sin costo no entran al comprometido ni a la proyección' });
+  const C = calcCierre();
+  if(S.ppto.corte == null && C.corte >= 1){
+    const m = MESES_TEMP[C.corte], n = cuentasConReal(m), nAnt = cuentasConReal(MESES_TEMP[C.corte-1]);
+    if(n < nAnt/2) av.push({ prioridad:'Alta', area:'Presupuesto', titulo:`Confirmar si ${nombreMes(m)} está cerrado en contabilidad: trae gasto en ${n} cuentas (el mes anterior en ${nAnt})`, detalle:'Si está a medias, fija "Gasto contable cerrado hasta" en el mes anterior para no subestimar la proyección' });
+  }
+  if(C.corte >= 0 &&MESES_TEMP[C.corte] < iso(addDays(new Date(new Date().getFullYear(), new Date().getMonth(), 1), -1)).slice(0,7))
+    av.push({ prioridad:'Media', area:'Presupuesto', titulo:`Cargar gasto contable posterior a ${nombreMes(MESES_TEMP[C.corte])}`, detalle:'Los meses sin cierre contable se proyectan con el presupuesto' });
+  C.cuentas.filter(c => c.cod !== SIN_CUENTA).map(c => ({ c, t:C.tot[c.cod] })).filter(({t}) => t.ppto && (t.proy - t.ppto) > Math.max(1000, t.ppto*0.1))
+    .sort((a,b) => (b.t.proy-b.t.ppto) - (a.t.proy-a.t.ppto)).slice(0,3)
+    .forEach(({c,t}) => av.push({ prioridad:'Alta', area:'Presupuesto', titulo:`Cuenta ${c.cuenta} proyecta ${fmtUSD(t.proy - t.ppto)} sobre presupuesto (+${fmtNum((t.proy/t.ppto-1)*100,0)}%)`, detalle:`${c.cod} · ${c.grupo}` }));
+  if(C.tot[SIN_CUENTA] && (C.tot[SIN_CUENTA].comp || C.tot[SIN_CUENTA].real)) av.push({ prioridad:'Baja', area:'Presupuesto', titulo:'Asignar cuenta a las categorías de labores sin cuenta', detalle:'Ver "Categorías del planificador → cuentas"' });
+  if(EXT.indErr || EXT.wxErr || EXT.siiErr) av.push({ prioridad:'Baja', area:'Otro', titulo:'Revisar fuentes de datos con error', detalle:[EXT.indErr && 'mindicador.cl', EXT.wxErr && 'Open-Meteo', EXT.siiErr && 'Tabla SII'].filter(Boolean).join(', ') });
+  return av;
+}
+function renderPend(){
+  const hoyS = iso(new Date()), fe = document.getElementById('pEst').value, fa = document.getElementById('pAreaF').value, tx = document.getElementById('pTxt').value.trim().toLowerCase();
+  const abiertos = S.pendientes.filter(p => ['Abierto','En curso'].includes(p.estado)), venc = abiertos.filter(p => p.fecha && p.fecha < hoyS).length;
+  document.getElementById('tabPend').textContent = `Pendientes (${abiertos.length}${venc ? ` · ${venc} vencido${venc>1?'s':''}` : ''})`;
+  const xs = S.pendientes.filter(p => fe === 'abiertos' ? ['Abierto','En curso'].includes(p.estado) : !fe || p.estado === fe)
+    .filter(p => !fa || p.area === fa).filter(p => !tx || `${p.titulo} ${p.detalle} ${p.responsable}`.toLowerCase().includes(tx))
+    .sort((a,b) => (['Abierto','En curso'].includes(b.estado) - ['Abierto','En curso'].includes(a.estado)) || (PRIOR[a.prioridad] - PRIOR[b.prioridad]) || String(a.fecha||'9').localeCompare(String(b.fecha||'9')));
+  document.getElementById('pendList').innerHTML = xs.length ? xs.map(p => {
+    const abierto = ['Abierto','En curso'].includes(p.estado), vencido = abierto && p.fecha && p.fecha < hoyS;
+    return `<div class="entry ${p.estado==='Anulado'?'void':''}">
+      <div class="h"><span><span class="tag ${p.prioridad==='Alta'?'risk':p.prioridad==='Media'?'heat':'cat'}">${esc(p.prioridad)}</span> <b style="color:var(--ink)">${esc(p.titulo)}</b>${p.ejemplo?' <span class="tag ej">ejemplo</span>':''}</span><span>${esc(p.estado)}</span></div>
+      <div class="note">${esc(p.area)} · ${esc(p.responsable)}${p.fecha ? ` · compromiso ${fechaCorta(p.fecha)}` : ''}${vencido ? ' · <b class="neg">vencido</b>' : ''}</div>
+      ${p.detalle ? `<div class="b">${esc(p.detalle)}</div>` : ''}
+      ${(p.seguimiento||[]).map(s => `<div class="note">↳ ${new Date(s.ts).toLocaleDateString('es-CL')}: ${esc(s.texto)}</div>`).join('')}
+      ${p.cierre ? `<div class="note"><b>${p.estado==='Anulado'?'Anulado':'Resuelto'}</b> el ${new Date(p.cierre.ts).toLocaleDateString('es-CL')}: ${esc(p.cierre.texto)}</div>` : ''}
+      ${p.estado !== 'Anulado' ? `<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap">
+        <select class="small" onchange="cambiarPend('${p.id}',this)">${['Abierto','En curso','Resuelto'].map(e => `<option ${e===p.estado?'selected':''}>${e}</option>`).join('')}</select>
+        <button class="small ghost" onclick="seguirPend('${p.id}')">Agregar seguimiento</button>
+        ${abierto ? `<button class="small ghost" onclick="anularPend('${p.id}')">Anular</button>` : ''}</div>` : ''}
+    </div>`; }).join('') : '<p class="empty">No hay pendientes con este filtro.</p>';
+  const av = calcAvisos();
+  document.getElementById('avisos').innerHTML = av.length ? av.map((a,i) => `<div class="entry">
+      <div class="h"><span><span class="tag ${a.prioridad==='Alta'?'risk':a.prioridad==='Media'?'heat':'cat'}">${a.prioridad}</span> <b style="color:var(--ink)">${esc(a.titulo)}</b></span><span>${esc(a.area)}</span></div>
+      ${a.detalle ? `<div class="note">${esc(a.detalle)}</div>` : ''}
+      <button class="small ghost" style="margin-top:4px" onclick="avisoAPend(${i})">Crear pendiente</button></div>`).join('')
+    : '<p class="empty">Sin avisos: no hay labores atrasadas, cuentas sobre presupuesto ni datos faltantes.</p>';
+  renderPend.avisos = av;
+}
+function avisoAPend(i){
+  const a = renderPend.avisos[i], f = document.getElementById('pendForm');
+  f.elements.titulo.value = a.titulo; f.elements.area.value = a.area; f.elements.prioridad.value = a.prioridad; f.elements.detalle.value = a.detalle || '';
+  f.elements.responsable.focus();
+}
+function cambiarPend(id, sel){
+  const p = S.pendientes.find(x => x.id === id), nuevo = sel.value;
+  if(nuevo === 'Resuelto'){
+    const t = window.prompt('¿Cómo se resolvió? (queda registrado)'); if(!t || !t.trim()){ sel.value = p.estado; return; }
+    p.cierre = { ts:new Date().toISOString(), texto:t.trim() };
+  }else if(p.estado === 'Resuelto'){ (p.seguimiento ||= []).push({ ts:new Date().toISOString(), texto:'Reabierto' }); p.cierre = null; }
+  p.estado = nuevo; guardar(); renderPend();
+}
+function seguirPend(id){ const p = S.pendientes.find(x => x.id === id), t = window.prompt('Seguimiento (avance, acuerdo, nueva fecha…):'); if(!t || !t.trim()) return; (p.seguimiento ||= []).push({ ts:new Date().toISOString(), texto:t.trim() }); guardar(); renderPend(); }
+function anularPend(id){ const p = S.pendientes.find(x => x.id === id), t = window.prompt('Motivo de la anulación (el pendiente queda visible, tachado):'); if(!t || !t.trim()) return; p.estado = 'Anulado'; p.cierre = { ts:new Date().toISOString(), texto:t.trim() }; guardar(); renderPend(); }
+
 function mostrarTab(t){
-  ['plan','ppto'].forEach(x => {
+  ['plan','ppto','pend'].forEach(x => {
     document.getElementById('tab-'+x).hidden = x !== t;
     document.querySelector(`#tabs [data-tab="${x}"]`).setAttribute('aria-selected', x === t);
   });
-  history.replaceState(null, '', t === 'ppto' ? '#presupuesto' : '#planificacion');
+  history.replaceState(null, '', { ppto:'#presupuesto', pend:'#pendientes' }[t] || '#planificacion');
 }
 
-function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderCumpl(); renderRiego(); renderBudget(); renderCierre(); renderLog(); }
+function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderCumpl(); renderRiego(); renderBudget(); renderCierre(); renderLog(); renderPend(); }
 
 /* ============================================================
    Acciones
@@ -1038,37 +1301,37 @@ function init(){
     e.target.value = '';
   };
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
-  mostrarTab(location.hash === '#presupuesto' ? 'ppto' : 'plan');
+  mostrarTab({ '#presupuesto':'ppto', '#pendientes':'pend' }[location.hash] || 'plan');
   document.getElementById('cPer').onchange = renderCumpl;
   document.getElementById('pCat').onchange = renderCierre;
+  document.getElementById('soloMov').onchange = renderCierre;
   document.getElementById('eTipo').onchange = renderPptoGrid;
-  document.getElementById('pptoCsv').onclick = () => {
-    const cats = Object.keys(S.ppto.ppto), filas = [['categoria','tipo',...MESES_TEMP].join(';')];
-    [['ppto','presupuesto'],['real','gasto contable']].forEach(([k,nom]) => cats.forEach(c => filas.push([c, nom, ...MESES_TEMP.map(m => S.ppto[k][c]?.[m] ?? '')].map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'))));
-    descargar('presupuesto_temporada_lircay.csv', '﻿' + filas.join('\n'), 'text/csv');
-  };
+  document.getElementById('pptoEdit').addEventListener('toggle', renderPptoGrid);
+  document.getElementById('tcPpto').onchange = e => { const v = Number(e.target.value); if(v > 0){ S.ppto.tcPpto = v; S.ppto.ejemplo = S.ppto.ejemplo && v === 900; guardar(); } renderCierre(); renderPend(); };
+  document.getElementById('corteSel').onchange = e => { const v = e.target.value; S.ppto.corte = v === 'auto' ? null : v === 'none' ? '' : v; guardar(); renderCierre(); renderPend(); };
+  document.getElementById('pptoCsv').onclick = exportarPptoCsv;
   document.getElementById('pptoImp').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
-    try{
-      const filas = leerCsv(await f.text()), enc = filas[0].map(normCol);
-      const iC = enc.indexOf('CATEGORIA'), iT = enc.indexOf('TIPO'), meses = MESES_TEMP.map(m => enc.indexOf(m));
-      if(iC < 0 || iT < 0 || meses.every(i => i < 0)) throw new Error('el CSV debe tener las columnas categoria; tipo; y los meses 2026-07 … 2027-06 (descarga el CSV para ver el formato)');
-      const num = v => { const s = String(v ?? '').trim(); if(!s) return null; const n = Number(s.replace(/[^\d,-]/g,'').replace(',','.')); return isNaN(n) ? null : n; };
-      const nuevo = { ejemplo:false, ppto:{}, real:{} };
-      filas.slice(1).forEach(f => {
-        const c = String(f[iC] ?? '').trim(); if(!c) return;
-        const k = /gasto|real|contab/i.test(f[iT]) ? 'real' : 'ppto'; nuevo[k][c] ||= {};
-        MESES_TEMP.forEach((m,j) => { const v = meses[j] >= 0 ? num(f[meses[j]]) : null; if(v != null && (k === 'ppto' || m < MES_ACTUAL)) nuevo[k][c][m] = v; });
-      });
-      Object.keys(nuevo.real).forEach(c => nuevo.ppto[c] ||= {});
-      S.ppto = nuevo; guardar(); renderAll();
-    }catch(err){ toastErr(`Presupuesto: ${err.message}`); }
+    try{ S.ppto = importarPptoCsv(await f.text()); guardar(); renderAll(); }
+    catch(err){ toastErr(`Presupuesto: ${err.message}`); }
     e.target.value = '';
   };
-  document.getElementById('pptoReset').onclick = () => { if(!confirm('¿Volver al presupuesto de ejemplo? Se reemplazan los montos que ingresaste.')) return; S.ppto = pptoEjemplo(); guardar(); renderAll(); };
-  document.getElementById('pptoVaciar').onclick = () => {
-    if(!confirm('¿Dejar el presupuesto y el gasto contable en cero para ingresar los propios?')) return;
-    const p = {}; Object.keys(S.ppto.ppto).forEach(c => p[c] = {}); S.ppto = { ejemplo:false, ppto:p, real:{} }; guardar(); renderAll();
+  document.getElementById('pptoReset').onclick = () => { if(!confirm('¿Volver al presupuesto de ejemplo? Se reemplazan los montos cargados en este navegador.')) return; S.ppto = pptoEjemplo(); guardar(); renderAll(); };
+  opciones(document.getElementById('pendArea'), AREAS); opciones(document.getElementById('pAreaF'), AREAS);
+  ['pEst','pAreaF'].forEach(id => document.getElementById(id).onchange = renderPend);
+  document.getElementById('pTxt').oninput = renderPend;
+  const pf = document.getElementById('pendForm');
+  pf.addEventListener('submit', ev => {
+    ev.preventDefault();
+    S.pendientes.push({ id:uid(), ts:new Date().toISOString(), titulo:pf.elements.titulo.value.trim(), area:pf.elements.area.value, prioridad:pf.elements.prioridad.value,
+      responsable:pf.elements.responsable.value.trim(), fecha:pf.elements.fecha.value, detalle:pf.elements.detalle.value.trim(), estado:'Abierto', seguimiento:[], cierre:null, ejemplo:false });
+    guardar(); pf.reset(); pf.elements.prioridad.value = 'Media'; renderPend();
+  });
+  document.getElementById('expPend').onclick = () => {
+    const cols = ['titulo','area','prioridad','responsable','fecha_compromiso','estado','detalle','seguimiento','cierre','creado'];
+    const filas = S.pendientes.map(p => [p.titulo,p.area,p.prioridad,p.responsable,p.fecha||'',p.estado,p.detalle||'',(p.seguimiento||[]).map(s=>`${s.ts.slice(0,10)}: ${s.texto}`).join(' | '),p.cierre?`${p.cierre.ts.slice(0,10)}: ${p.cierre.texto}`:'',p.ts]
+      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'));
+    descargar('pendientes_lircay.csv', '﻿' + [cols.join(';'), ...filas].join('\n'), 'text/csv');
   };
   document.getElementById('impAgrott').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
