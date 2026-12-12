@@ -56,6 +56,11 @@
   .labor select{width:100%;margin-top:5px;padding:3px 5px;font-size:12px}
   .labor .real{display:flex;gap:4px;align-items:center;margin-top:4px;font-size:12px}
   .labor .real input{width:100%;padding:2px 5px}
+  .labor .av{display:flex;gap:4px;align-items:center;margin-top:4px;font-size:12px}
+  .labor .av input{width:58px;padding:2px 5px}
+  .avbar{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}
+  .avbar span{display:block;height:6px;background:var(--green);border-radius:0 3px 3px 0}
+  tr.sem-vis td{background:#eef5ef}
   .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:99px;margin:3px 3px 0 0}
   .tag.risk{background:var(--red-2);color:var(--red)}
   .tag.ej{background:#efefef;color:#666}
@@ -158,6 +163,9 @@
       <label>Umbral helada (°C mín.)
         <input id="uHelada" type="number" step="0.5" style="width:90px">
       </label>
+      <label>Ver montos en
+        <select id="verMon"><option value="CLP">Pesos (CLP)</option><option value="USD">Dólares (USD)</option></select>
+      </label>
       <button class="ghost" id="refresh">↻ Actualizar datos</button>
     </div>
     <p class="note">Las labores marcadas como <em>sensibles al clima</em> (aplicaciones, herbicidas, control de sierpes) se alertan cuando el pronóstico supera los umbrales de lluvia o viento. Además, cada día se marca con <em>calor</em> si la máxima llega al umbral (riesgo de golpe de sol y estrés hídrico) o con <em>helada</em> si la mínima baja del umbral (riesgo en brotación y floración). Los umbrales son referenciales y se ajustan según criterio técnico y etiqueta del producto.</p>
@@ -253,7 +261,7 @@
   <div id="tab-ppto" class="tabpane" hidden>
   <!-- Presupuesto de temporada y proyección de cierre -->
   <section class="panel">
-    <h2>Presupuesto de temporada y proyección de cierre (USD)</h2>
+    <h2>Presupuesto de temporada y proyección de cierre (<span id="monTit">USD</span>)</h2>
     <p class="note" id="pptoInfo"></p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:10px">
       <label class="note" style="display:flex;flex-direction:column;gap:3px">TC del presupuesto (CLP por USD)
@@ -448,7 +456,7 @@ function pendientesEjemplo(){
 }
 // Parámetros agregados después de la primera versión: se completan también en datos ya guardados o respaldos antiguos.
 // Kc 1,00 y eficiencia 90% (goteo) son SUPUESTOS referenciales: se ajustan con el asesor según estado del huerto.
-const CFG_NUEVA = { uCalor:32, uHelada:0, kc:1, efic:90 };
+const CFG_NUEVA = { uCalor:32, uHelada:0, kc:1, efic:90, moneda:"CLP" };
 function conDefaults(s){
   s.cfg = { ...CFG_NUEVA, ...s.cfg };
   if(!s.ppto || s.ppto.version !== 2) s.ppto = pptoEjemplo();   // la versión anterior (en pesos por categoría) se reemplaza
@@ -616,8 +624,10 @@ function renderKPIs(){
   }else{
     k.push({lbl:'UTM / IPC', val:'Sin datos', src:'No se pudo leer la tabla extraída del SII'});
   }
-  const sem = laboresSemana();
-  const riesgos = sem.filter(l => l.sensible && l.estado==='Planificada' && riesgoClima(l.fecha)).length;
+  const sem = laboresSemana(), av = statsAvance(sem);
+  k.push({lbl:'Cumplimiento de la semana', val: av.avanceVenc == null ? '—' : fmtNum(av.avanceVenc,0)+'%',
+          src: av.n ? `avance a la fecha de ${av.nVenc} de ${av.n} labores · semana completa ${fmtNum(av.avance,0)}%` : 'sin labores en la semana'});
+  const riesgos =sem.filter(l => l.sensible && l.estado==='Planificada' && riesgoClima(l.fecha)).length;
   k.push({lbl:'Labores con riesgo climático', val:String(riesgos), src:`de ${sem.length} labores visibles en la semana`});
   const diasSem = [...Array(7)].map((_,i) => iso(addDays(weekStart,i)));
   const nCalor = diasSem.filter(f => alertaTemp(f).calor).length, nHelada = diasSem.filter(f => alertaTemp(f).helada).length;
@@ -656,16 +666,39 @@ function cardLabor(l){
   const clp = aCLP(l.monto, l.moneda);
   const montoTxt = l.sinCosto
     ? `<span class="real">Costo $<input type="number" min="0" placeholder="sin costo" onchange="setCosto('${l.id}',this.value)" title="La exportación de AgroTT no trae costos: ingresa el presupuestado en pesos"></span>`
-    : l.moneda==='CLP' ? fmtCLP(l.monto) : `${fmtNum(l.monto,2)} ${l.moneda} ≈ ${fmtCLP(clp)}`;
+    : l.moneda==='CLP' ? verCLP(l.monto) : `${fmtNum(l.monto,2)} ${l.moneda} ≈ ${verCLP(clp)}`;
   const real = ['Cumplida','Parcial'].includes(l.estado)
     ? `<div class="real">Real $<input type="number" min="0" value="${l.montoReal ?? ''}" onchange="setReal('${l.id}',this.value)" title="Costo real en pesos"></div>` : '';
+  const av = avPct(l);
+  const avance = (l.estado === 'Cumplida' ? `<div class="m" style="margin-top:4px">Avance 100%</div>`
+      : `<div class="av">Avance <input type="number" min="0" max="100" step="5" value="${l.avance ?? 0}" onchange="setAvance('${l.id}',this.value)" title="Porcentaje ejecutado de la labor (100% la marca como cumplida)"> %${l.avanceTs ? ` <span class="note">act. ${fechaCorta(l.avanceTs).slice(0,5)}</span>` : ''}</div>`) +
+    `<div class="avbar" title="Avance ${av}%"><span style="width:${av}%"></span></div>`;
   return `<div class="labor s-${l.estado.replace(/\s/g,'-')}">
     <div class="t">${esc(l.descripcion)}</div>
     <div class="m">${esc(l.campo)}${l.sector?' · '+esc(l.sector):''}</div>
     <div class="m">${montoTxt}</div>
     <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">⚠ Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}${l.origen==='agrott'?'<span class="tag ej" title="Importada desde el programa de AgroTT">AgroTT</span>':''}
+    ${avance}
     <select onchange="cambiarEstado('${l.id}',this)">${ESTADOS.map(e=>`<option ${e===l.estado?'selected':''}>${e}</option>`).join('')}</select>${real}
   </div>`;
+}
+// Avance de una labor (0–100): una cumplida vale 100; las demás, lo que se haya registrado
+const avPct = l => l.estado === 'Cumplida' ? 100 : Math.max(0, Math.min(100, Number(l.avance) || 0));
+function setAvance(id, v){
+  const l = S.labores.find(x => x.id === id); let n = Math.round(Number(v));
+  if(v === '' || isNaN(n)) n = 0; n = Math.max(0, Math.min(100, n));
+  l.avance = n; l.avanceTs = iso(new Date());
+  if(n === 100 && l.estado === 'Planificada'){        // 100% = cumplida (con su costo presupuestado como real si no hay otro)
+    l.estado = 'Cumplida';
+    if(l.montoReal == null){ const p = aCLP(l.monto, l.moneda); if(p != null) l.montoReal = Math.round(p); }
+  }
+  guardar(); renderAll();
+}
+// Cumplimiento de un conjunto de labores (por ejemplo, una semana)
+function statsAvance(ls){
+  const hoyS = iso(new Date()), venc = ls.filter(l => l.fecha <= hoyS);
+  const prom = xs => xs.length ? xs.reduce((a,l) => a + avPct(l), 0) / xs.length : null;
+  return { n:ls.length, nVenc:venc.length, avance:prom(ls), avanceVenc:prom(venc), esperado: ls.length ? venc.length/ls.length*100 : null };
 }
 function renderBudget(){
   const sem = laboresSemana(), porCat = {};
@@ -678,11 +711,11 @@ function renderBudget(){
     if(l.estado==='No cumplida'){ c.no += p; tNo += p; }
   });
   const filas = Object.entries(porCat).sort((a,b)=>b[1].p-a[1].p).map(([k,v]) =>
-    `<tr><td>${esc(k)}</td><td class="n">${fmtCLP(v.p)}</td><td class="n">${fmtCLP(v.e)}</td><td class="n">${fmtCLP(v.no)}</td></tr>`).join('');
+    `<tr><td>${esc(k)}</td><td class="n">${verCLP(v.p)}</td><td class="n">${verCLP(v.e)}</td><td class="n">${verCLP(v.no)}</td></tr>`).join('');
   document.getElementById('budget').innerHTML = sem.length ? `
     <table><thead><tr><th>Categoría</th><th class="n">Presupuestado</th><th class="n">Ejecutado</th><th class="n">No ejecutado</th></tr></thead>
-    <tbody>${filas}<tr class="tot"><td>Total semana</td><td class="n">${fmtCLP(tP)}</td><td class="n">${fmtCLP(tE)}</td><td class="n">${fmtCLP(tNo)}</td></tr></tbody></table>
-    <p class="note">Montos en UF y USD convertidos a pesos con el valor del día de mindicador.cl. Si una labor cumplida no tiene costo real registrado, se asume el presupuestado.</p>
+    <tbody>${filas}<tr class="tot"><td>Total semana</td><td class="n">${verCLP(tP)}</td><td class="n">${verCLP(tE)}</td><td class="n">${verCLP(tNo)}</td></tr></tbody></table>
+    <p class="note">Montos en UF y USD convertidos a pesos con el valor del día de mindicador.cl${S.cfg.moneda==='USD' ? ' y mostrados en USD al dólar observado de hoy' : ''}. Si una labor cumplida no tiene costo real registrado, se asume el presupuestado.</p>
     ${sinConv?`<div class="err-box">${sinConv} labor(es) en UF/USD no se pudieron convertir porque no hay conexión con mindicador.cl.</div>`:''}
     ${sem.filter(l=>l.sinCosto).length?`<p class="note">${sem.filter(l=>l.sinCosto).length} labor(es) importadas de AgroTT todavía sin costo asignado (suman $0 hasta que se ingrese su costo).</p>`:''}`
     : '<p class="empty">No hay labores en la semana (o en el filtro seleccionado).</p>';
@@ -696,7 +729,7 @@ function renderBudget(){
   box.innerHTML = `<table><tbody>
     <tr><td>IPC ${MESES[base-1].toLowerCase()} 2026 → IPC ${u.mes.toLowerCase()} 2026</td><td class="n">${fmtNum(ipcB,2)} → ${fmtNum(u.ipc_puntos,2)}</td></tr>
     <tr><td>Factor de reajuste</td><td class="n">${fmtNum(factor,4)} (${fmtNum((factor-1)*100,2)}%)</td></tr>
-    <tr class="tot"><td>Presupuesto semanal reajustado a pesos de ${u.mes.toLowerCase()}</td><td class="n">${fmtCLP(tP*factor)}</td></tr>
+    <tr class="tot"><td>Presupuesto semanal reajustado a pesos de ${u.mes.toLowerCase()}</td><td class="n">${verCLP(tP*factor)}</td></tr>
   </tbody></table>
   <p class="note">Útil cuando el presupuesto de la temporada se armó en pesos de un mes anterior: muestra cuánto vale hoy ese mismo presupuesto según la inflación.</p>`;
 }
@@ -798,15 +831,45 @@ function renderCumpl(){
     }).join('') + `</div><p class="note">Ordenados de mayor a menor: los primeros motivos explican la mayor parte de los atrasos y son donde conviene actuar primero.</p>`
     : `<p class="empty">Sin registros de no cumplimiento ni reprogramación en ${esc(nombre)}. Al marcar una labor como "No cumplida", "Parcial" o "Reprogramada", su motivo aparece aquí.</p>`);
   html += s.futuras ? `<p class="note">${s.futuras} labor(es) del período todavía no llegan a su fecha.</p>` : '';
+  html += tablaSemanas(fc);
   document.getElementById('cumpl').innerHTML = html;
 }
+// Cumplimiento por semana: avance promedio de las labores programadas en cada semana (lunes a domingo)
+function tablaSemanas(fc){
+  const hoyS = iso(new Date()), visS = iso(weekStart), ls = S.labores.filter(l => !fc || l.campo === fc);
+  const porSem = {};
+  ls.forEach(l => { const k = iso(mondayOf(parseISO(l.fecha))); (porSem[k] ||= []).push(l); });
+  const cambios = S.bitacora.filter(e => !e.anulada && e.tipo === 'Cambio');
+  // Semanas con labores hasta la semana visible (las 10 más recientes) y la visible aunque esté vacía
+  const ks = [...new Set([...Object.keys(porSem).filter(k => k <= visS), visS])].sort().slice(-10);
+  const filas = ks.map(k => {
+    const xs = porSem[k] || [], a = statsAvance(xs), fin = iso(addDays(parseISO(k),6));
+    const st = e => xs.filter(l => l.estado === e).length;
+    const fuera = cambios.filter(e => e.fecha >= k && e.fecha <= fin && (!fc || S.labores.find(l => l.id === e.laborId)?.campo === fc)).length;
+    const cumpl = a.avanceVenc, enCurso = hoyS >= k && hoyS <= fin;
+    const barra = cumpl == null ? '' : `<span class="bar-track" style="display:inline-block;width:70px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;margin-left:6px"><span class="bar-fill" style="display:block;height:8px;width:${cumpl}%"></span></span>`;
+    return `<tr class="${k === visS ? 'sem-vis' : ''}"><td style="white-space:nowrap"><button class="small ghost" style="white-space:nowrap" onclick="irSemana('${k}')" title="Ver esta semana en el tablero">${fechaCorta(k).slice(0,5)} – ${fechaCorta(fin).slice(0,5)}</button>${enCurso ? ' <span class="note">en curso</span>' : ''}</td>
+      <td class="n">${a.n}</td><td class="n">${st('Cumplida')}</td><td class="n">${st('Parcial')}</td><td class="n">${st('No cumplida')}</td><td class="n">${fuera}</td>
+      <td class="n">${a.avance == null ? '—' : fmtNum(a.avance,0)+'%'}</td>
+      <td class="n" style="white-space:nowrap">${cumpl == null ? '<span class="note">sin labores vencidas</span>' : fmtNum(cumpl,0)+'%'}${barra}</td></tr>`;
+  }).join('');
+  return `<h2 style="font-size:13px;margin-top:16px">Cumplimiento por semana${fc ? ` (${esc(fc)})` : ''}</h2>
+    <div style="overflow-x:auto;max-width:100%"><table style="min-width:600px"><thead><tr><th>Semana</th><th class="n">Programadas</th><th class="n">Cumplidas</th><th class="n">Parciales</th><th class="n">No cumplidas</th><th class="n">Reprogramadas fuera</th><th class="n">Avance semana</th><th class="n">Cumplimiento a la fecha</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <p class="note"><b>Avance semana</b>: promedio del avance (%) de todas las labores programadas en la semana; una cumplida cuenta 100%. <b>Cumplimiento a la fecha</b>: el mismo promedio, pero solo de las labores cuya fecha ya llegó (lo que debería estar hecho). Cada labor pesa lo mismo. Una labor reprogramada pasa a la semana de su nueva fecha; la columna "Reprogramadas fuera" cuenta las que salieron de cada semana.</p>`;
+}
+function irSemana(k){ weekStart = parseISO(k); renderAll(); document.getElementById('board').scrollIntoView({behavior:'smooth'}); }
 
 /* ---------- Presupuesto de temporada y proyección de cierre en USD por cuenta (pestaña Presupuesto) ---------- */
 const SIN_CUENTA = '__SIN';
+// Selector "Ver montos en": los montos del presupuesto (USD) se muestran en pesos al TC del presupuesto,
+// y los del planificador (pesos) se muestran en USD al dólar del día.
+const verUSD = v => S.cfg.moneda === 'CLP' ? fmtCLP(v == null ? v : v * S.ppto.tcPpto) : fmtUSD(v);
+const verCLP = v => { if(S.cfg.moneda !== 'USD' || v == null || isNaN(v)) return fmtCLP(v); const tc = dolarHoy(); return tc ? fmtUSD(v / tc) : fmtCLP(v); };
 function dolarHoy(){ return EXT.ind?.dolar?.valor || null; }
-// Convierte el monto de una labor a USD (al dólar del día) y entrega también su valor en pesos si se origina en pesos o UF
+// Convierte el monto de una labor a USD al TC del presupuesto (la diferencia con el dólar del día se muestra como efecto TC)
+// y entrega también su valor en pesos si se origina en pesos o UF
 function montoUSD(monto, moneda){
-  const tc = dolarHoy() || S.ppto.tcPpto;
+  const tc = S.ppto.tcPpto;
   if(monto == null || monto === '') return null;
   if(moneda === 'USD') return { usd:Number(monto), clp:0 };
   if(moneda === 'CLP') return { usd:Number(monto)/tc, clp:Number(monto) };
@@ -838,7 +901,7 @@ function calcCierre(){
     const m = l.fecha.slice(0,7), j = MESES_TEMP.indexOf(m); if(j < 0 || j <= corte) return;   // meses con gasto contable: ya está en la contabilidad
     const x = R[cod(l)][m];
     if(l.estado === 'Cumplida' || l.estado === 'Parcial'){
-      const base = l.montoReal != null ? { usd:Number(l.montoReal)/(dolarHoy()||P.tcPpto), clp:Number(l.montoReal) } : (l.estado === 'Cumplida' ? montoUSD(l.monto, l.moneda) : { usd:0, clp:0 });
+      const base = l.montoReal != null ? { usd:Number(l.montoReal)/P.tcPpto, clp:Number(l.montoReal) } : (l.estado === 'Cumplida' ? montoUSD(l.monto, l.moneda) : { usd:0, clp:0 });
       if(!base){ sinConv++; return; } x.realPlan += base.usd; clpPlan += base.clp;
     }else if(l.estado === 'Planificada'){
       const v = montoUSD(l.monto, l.moneda); if(!v){ sinConv++; return; } x.comp += v.usd; clpPlan += v.clp;
@@ -855,7 +918,7 @@ function calcCierre(){
 const sumaT = ts => ts.reduce((a,t) => ({ ppto:a.ppto+t.ppto, real:a.real+t.real, comp:a.comp+t.comp, proy:a.proy+t.proy }), { ppto:0, real:0, comp:0, proy:0 });
 function celdasDesv(t){
   const d = t.proy - t.ppto, pc = t.ppto ? d/t.ppto*100 : null, cl = d > 0.5 ? 'neg' : d < -0.5 ? 'pos' : '';
-  return `<td class="n ${cl}">${d>0.5?'+':''}${fmtUSD(d)}</td><td class="n ${cl}">${pc==null?'—':(pc>0?'+':'')+fmtNum(pc,1)+'%'}</td>`;
+  return `<td class="n ${cl}">${d>0.5?'+':''}${verUSD(d)}</td><td class="n ${cl}">${pc==null?'—':(pc>0?'+':'')+fmtNum(pc,1)+'%'}</td>`;
 }
 function renderCierre(){
   const C = calcCierre(), { R, cuentas, tot, corte, sinConv } = C, P = S.ppto, dh = dolarHoy();
@@ -865,28 +928,28 @@ function renderCierre(){
   cs.innerHTML = `<option value="auto">Automático${ca >= 0 ? ` (${nombreMes(MESES_TEMP[ca])})` : ' (sin datos)'}</option><option value="none">Ninguno: usar solo el planificador</option>` +
     MESES_TEMP.filter(m => m < MES_ACTUAL).map(m => `<option value="${m}">${nombreMes(m)} · ${cuentasConReal(m)} cuentas con gasto</option>`).join('');
   cs.value = P.corte == null ? 'auto' : P.corte === '' ? 'none' : P.corte;
-  document.getElementById('tcHoy').innerHTML = dh ? `Dólar observado hoy: <b>$${fmtNum(dh,2)}</b> (mindicador.cl). Las labores en pesos se pasan a USD con este valor.` : 'Sin dólar del día: las labores en pesos se pasan a USD con el TC del presupuesto.';
+  document.getElementById('tcHoy').innerHTML = (S.cfg.moneda === 'CLP' ? `Montos en pesos al TC del presupuesto ($${fmtNum(P.tcPpto,0)}). ` : '') + 'Las labores del planificador se pasan a USD al TC del presupuesto; la diferencia con el dólar del día está en "Efecto tipo de cambio".' + (dh ? ` Dólar observado hoy: <b>$${fmtNum(dh,2)}</b>.` : '');
+  document.getElementById('monTit').textContent = S.cfg.moneda === 'CLP' ? 'CLP al TC del presupuesto' : 'USD';
   document.getElementById('pptoInfo').innerHTML = (P.ejemplo ? '<span class="tag ej">ejemplo</span> Cuentas y grupos según el control de presupuesto de Lircay, pero con <b>montos de ejemplo</b> (inventados para la demostración). Los reales se cargan con un CSV y quedan solo en este navegador. ' : '') +
     (corte >= 0 ? `Gasto contable cargado hasta <b>${nombreMes(MESES_TEMP[corte])}</b>. Desde ${nombreMes(MESES_TEMP[corte+1] || MESES_TEMP[11])} se usa lo ejecutado y planificado en el planificador.` : 'Sin gasto contable cargado: todo el real sale del planificador.');
   const grupos = [...new Set(cuentas.map(c => c.grupo))], T = sumaT(Object.values(tot)), dT = T.proy - T.ppto;
   const tile = (lbl, val, src, cls='') => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="src">${src}</div></div>`;
-  const enCLP = v => dh ? ` · ≈ ${fmtCLP(v*dh)}` : '';
   let filas = '';
   grupos.forEach(g => {
     const cs = cuentas.filter(c => c.grupo === g), tg = sumaT(cs.map(c => tot[c.cod]));
-    filas += `<tr class="grp"><td><b>${esc(g)}</b></td><td class="n"><b>${fmtUSD(tg.ppto)}</b></td><td class="n"><b>${fmtUSD(tg.real)}</b></td><td class="n"><b>${fmtUSD(tg.comp)}</b></td><td class="n"><b>${fmtUSD(tg.proy)}</b></td>${celdasDesv(tg)}</tr>`;
+    filas += `<tr class="grp"><td><b>${esc(g)}</b></td><td class="n"><b>${verUSD(tg.ppto)}</b></td><td class="n"><b>${verUSD(tg.real)}</b></td><td class="n"><b>${verUSD(tg.comp)}</b></td><td class="n"><b>${verUSD(tg.proy)}</b></td>${celdasDesv(tg)}</tr>`;
     cs.filter(c => !solo || Math.round(tot[c.cod].ppto) || Math.round(tot[c.cod].real) || Math.round(tot[c.cod].comp))
-      .forEach(c => { const t = tot[c.cod]; filas += `<tr><td style="padding-left:18px"><span class="note">${esc(c.cod===SIN_CUENTA?'':c.cod)}</span> ${esc(c.cuenta)}</td><td class="n">${fmtUSD(t.ppto)}</td><td class="n">${fmtUSD(t.real)}</td><td class="n">${fmtUSD(t.comp)}</td><td class="n">${fmtUSD(t.proy)}</td>${celdasDesv(t)}</tr>`; });
+      .forEach(c => { const t = tot[c.cod]; filas += `<tr><td style="padding-left:18px"><span class="note">${esc(c.cod===SIN_CUENTA?'':c.cod)}</span> ${esc(c.cuenta)}</td><td class="n">${verUSD(t.ppto)}</td><td class="n">${verUSD(t.real)}</td><td class="n">${verUSD(t.comp)}</td><td class="n">${verUSD(t.proy)}</td>${celdasDesv(t)}</tr>`; });
   });
   document.getElementById('cierre').innerHTML = `<div class="mini">
-      ${tile('Presupuesto temporada', fmtUSD(T.ppto), `TC ppto $${fmtNum(P.tcPpto,0)}`)}
-      ${tile('Real a la fecha', fmtUSD(T.real), T.ppto ? `${fmtNum(T.real/T.ppto*100,0)}% del presupuesto` : '')}
-      ${tile('Comprometido', fmtUSD(T.comp), 'labores planificadas pendientes' + enCLP(T.comp))}
-      ${tile('Proyección de cierre', fmtUSD(T.proy), 'real + lo que falta')}
-      ${tile('Desviación proyectada', (dT>0.5?'+':'')+fmtUSD(dT), T.ppto ? `${dT>0?'+':''}${fmtNum(dT/T.ppto*100,1)}% · ${dT>0?'sobre':'bajo'} presupuesto` : '', dT>0.5?'neg':'pos')}
+      ${tile('Presupuesto temporada', verUSD(T.ppto), `TC ppto $${fmtNum(P.tcPpto,0)}`)}
+      ${tile('Real a la fecha', verUSD(T.real), T.ppto ? `${fmtNum(T.real/T.ppto*100,0)}% del presupuesto` : '')}
+      ${tile('Comprometido', verUSD(T.comp), 'labores planificadas pendientes')}
+      ${tile('Proyección de cierre', verUSD(T.proy), 'real + lo que falta')}
+      ${tile('Desviación proyectada', (dT>0.5?'+':'')+verUSD(dT), T.ppto ? `${dT>0?'+':''}${fmtNum(dT/T.ppto*100,1)}% · ${dT>0?'sobre':'bajo'} presupuesto` : '', dT>0.5?'neg':'pos')}
     </div>
     <table><thead><tr><th>Grupo / cuenta</th><th class="n">Presupuesto</th><th class="n">Real a la fecha</th><th class="n">Comprometido</th><th class="n">Proyección cierre</th><th class="n">Desviación</th><th class="n">%</th></tr></thead>
-    <tbody>${filas}<tr class="tot"><td>Total</td><td class="n">${fmtUSD(T.ppto)}</td><td class="n">${fmtUSD(T.real)}</td><td class="n">${fmtUSD(T.comp)}</td><td class="n">${fmtUSD(T.proy)}</td>${celdasDesv(T)}</tr></tbody></table>
+    <tbody>${filas}<tr class="tot"><td>Total</td><td class="n">${verUSD(T.ppto)}</td><td class="n">${verUSD(T.real)}</td><td class="n">${verUSD(T.comp)}</td><td class="n">${verUSD(T.proy)}</td>${celdasDesv(T)}</tr></tbody></table>
     <p class="note"><b>Cómo se proyecta:</b> hasta el último mes con gasto contable se toma ese gasto. En los meses siguientes se toma lo presupuestado, salvo que lo ejecutado más lo planificado en el planificador lo supere. Desviación positiva (rojo) = se gastaría más de lo presupuestado; negativa (verde) = menos. Una labor "No cumplida" libera su monto; una reprogramada lo mueve al mes de su nueva fecha.</p>
     ${sinConv ? `<div class="err-box">${sinConv} labor(es) en UF no se incluyeron porque no hay conexión con mindicador.cl.</div>` : ''}`;
   // Detalle mensual
@@ -899,7 +962,7 @@ function renderCierre(){
   const filasM = MESES_TEMP.map((m,j) => {
     const t = sumaT(usar.map(c => R[c.cod][m])); acP += t.ppto; acY += t.proy;
     const d = t.proy - t.ppto, et = j <= corte ? 'gasto contable' : m < MES_ACTUAL ? 'sin cierre contable' : m === MES_ACTUAL ? 'en curso' : '';
-    return `<tr><td${m === MES_ACTUAL ? ' class="mes-act"' : ''}>${nombreMes(m)} <span class="note">${et}</span></td><td class="n">${fmtUSD(t.ppto)}</td><td class="n">${fmtUSD(t.real)}</td><td class="n">${fmtUSD(t.comp)}</td><td class="n">${fmtUSD(t.proy)}</td><td class="n ${d>0.5?'neg':d<-0.5?'pos':''}">${d>0.5?'+':''}${fmtUSD(d)}</td><td class="n">${fmtUSD(acP)}</td><td class="n">${fmtUSD(acY)}</td></tr>`;
+    return `<tr><td${m === MES_ACTUAL ? ' class="mes-act"' : ''}>${nombreMes(m)} <span class="note">${et}</span></td><td class="n">${verUSD(t.ppto)}</td><td class="n">${verUSD(t.real)}</td><td class="n">${verUSD(t.comp)}</td><td class="n">${verUSD(t.proy)}</td><td class="n ${d>0.5?'neg':d<-0.5?'pos':''}">${d>0.5?'+':''}${verUSD(d)}</td><td class="n">${verUSD(acP)}</td><td class="n">${verUSD(acY)}</td></tr>`;
   }).join('');
   document.getElementById('cierreMes').innerHTML = `<table><thead><tr><th>Mes</th><th class="n">Presupuesto</th><th class="n">Real</th><th class="n">Comprometido</th><th class="n">Proyección</th><th class="n">Desviación</th><th class="n">Ppto. acumulado</th><th class="n">Proy. acumulada</th></tr></thead><tbody>${filasM}</tbody></table>`;
   renderEfectoTc(C); renderMapa(); renderPptoGrid();
@@ -914,7 +977,7 @@ function renderEfectoTc(C){
   let html = '';
   if(filas.length){
     const top = [...filas].sort((a,b) => Math.abs(b.ef) - Math.abs(a.ef)).slice(0,6);
-    html += `<p class="note"><b>Gasto contable</b> (cuentas pagadas en pesos): cuánto cambió el gasto en USD por pagar a un dólar distinto del TC del presupuesto ($${fmtNum(tc,0)}).</p>
+    html += `<p class="note">Este cuadro se muestra siempre en USD.</p><p class="note"><b>Gasto contable</b> (cuentas pagadas en pesos): cuánto cambió el gasto en USD por pagar a un dólar distinto del TC del presupuesto ($${fmtNum(tc,0)}).</p>
       <table><thead><tr><th>Cuenta</th><th class="n">Real USD</th><th class="n">A TC ppto</th><th class="n">Efecto TC</th><th class="n">TC implícito</th></tr></thead><tbody>` +
       top.map(x => `<tr><td>${esc(x.c.cuenta)}</td><td class="n">${fmtUSD(x.usd)}</td><td class="n">${fmtUSD(x.aTc)}</td><td class="n ${x.ef<0?'pos':x.ef>0?'neg':''}">${fmtUSD(x.ef)}</td><td class="n">${x.tci?'$'+fmtNum(x.tci,0):'—'}</td></tr>`).join('') +
       `<tr class="tot"><td>Total${filas.length > top.length ? ` (${filas.length} cuentas)` : ''}</td><td class="n">${fmtUSD(t.usd)}</td><td class="n">${fmtUSD(t.aTc)}</td><td class="n ${t.ef<0?'pos':t.ef>0?'neg':''}">${fmtUSD(t.ef)}</td><td class="n">${t.usd?'$'+fmtNum(t.clp/t.usd,0):'—'}</td></tr></tbody></table>
@@ -998,7 +1061,7 @@ function calcAvisos(){
     av.push({ prioridad:'Media', area:'Presupuesto', titulo:`Cargar gasto contable posterior a ${nombreMes(MESES_TEMP[C.corte])}`, detalle:'Los meses sin cierre contable se proyectan con el presupuesto' });
   C.cuentas.filter(c => c.cod !== SIN_CUENTA).map(c => ({ c, t:C.tot[c.cod] })).filter(({t}) => t.ppto && (t.proy - t.ppto) > Math.max(1000, t.ppto*0.1))
     .sort((a,b) => (b.t.proy-b.t.ppto) - (a.t.proy-a.t.ppto)).slice(0,3)
-    .forEach(({c,t}) => av.push({ prioridad:'Alta', area:'Presupuesto', titulo:`Cuenta ${c.cuenta} proyecta ${fmtUSD(t.proy - t.ppto)} sobre presupuesto (+${fmtNum((t.proy/t.ppto-1)*100,0)}%)`, detalle:`${c.cod} · ${c.grupo}` }));
+    .forEach(({c,t}) => av.push({ prioridad:'Alta', area:'Presupuesto', titulo:`Cuenta ${c.cuenta} proyecta ${verUSD(t.proy - t.ppto)} sobre presupuesto (+${fmtNum((t.proy/t.ppto-1)*100,0)}%)`, detalle:`${c.cod} · ${c.grupo}` }));
   if(C.tot[SIN_CUENTA] && (C.tot[SIN_CUENTA].comp || C.tot[SIN_CUENTA].real)) av.push({ prioridad:'Baja', area:'Presupuesto', titulo:'Asignar cuenta a las categorías de labores sin cuenta', detalle:'Ver "Categorías del planificador → cuentas"' });
   if(EXT.indErr || EXT.wxErr || EXT.siiErr) av.push({ prioridad:'Baja', area:'Otro', titulo:'Revisar fuentes de datos con error', detalle:[EXT.indErr && 'mindicador.cl', EXT.wxErr && 'Open-Meteo', EXT.siiErr && 'Tabla SII'].filter(Boolean).join(', ') });
   return av;
@@ -1362,6 +1425,8 @@ function init2(){
   document.getElementById('uViento').value = S.cfg.uViento;
   document.getElementById('uCalor').value = S.cfg.uCalor;
   document.getElementById('uHelada').value = S.cfg.uHelada;
+  document.getElementById('verMon').value = S.cfg.moneda;
+  document.getElementById('verMon').onchange = e => { S.cfg.moneda = e.target.value; guardar(); renderAll(); };
   document.getElementById('kc').value = S.cfg.kc;
   document.getElementById('efic').value = S.cfg.efic;
   document.getElementById('lugarIn').value = S.cfg.lugar.name;
