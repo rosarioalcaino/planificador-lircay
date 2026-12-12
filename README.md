@@ -10,6 +10,11 @@ Planificador semanal de labores agrícolas que:
 - proyecta el presupuesto semanal en pesos, convirtiendo UF y dólar (API mindicador.cl) y reajustando por IPC (tabla del SII obtenida por web scraping),
 - funciona como libro de campo: cuando una labor no se cumple o se reprograma, pide el motivo y lo deja registrado con el clima de ese día.
 
+La app tiene dos pestañas:
+
+- **Planificación y libro de campo** (operación): tablero semanal, cumplimiento del plan (% cumplido, parciales, no cumplidas, atrasadas, reprogramaciones y días perdidos por clima, por semana, mes o temporada y por campo), motivos de no cumplimiento ordenados de mayor a menor, riego y libro de campo.
+- **Presupuesto y proyección** (control de gestión): presupuesto de la temporada jul 2026 – jun 2027 por categoría y mes, real a la fecha, comprometido (labores planificadas) y proyección de cierre con su desviación; proyección de la semana y reajuste por IPC. El presupuesto precargado es **de ejemplo** y se reemplaza editándolo o cargando un CSV.
+
 ## Estructura
 
 | Archivo | Qué es |
@@ -56,4 +61,6 @@ Nota: al abrir `index.html` con doble clic (file://) la tabla del SII no carga, 
 - El pronóstico corresponde a un punto (Pelarco), no a cada cuartel.
 - Los umbrales de lluvia, viento, calor (32 °C) y helada (0 °C) son referenciales.
 - La importación de AgroTT se hace con el archivo exportado (no hay conexión directa: AgroTT requiere inicio de sesión y una clave no puede quedar en una página pública). La exportación no trae costos, así que se ingresan en cada labor. Los datos importados quedan solo en el navegador de quien carga el archivo; el repositorio no contiene datos de AgroTT.
+- La proyección de cierre usa una regla simple: meses cerrados = gasto contable; mes en curso y siguientes = el mayor entre lo presupuestado y lo ejecutado más lo planificado. No considera cambios de precio ni de tipo de cambio.
+- El presupuesto y el gasto contable precargados son de ejemplo (montos inventados); los reales de Lircay no se publican.
 - El balance hídrico usa supuestos editables: Kc 1,00 y eficiencia de riego 90%. Considera aprovechable toda la lluvia de la semana (con lluvias intensas parte escurre) y no reemplaza la medición de humedad de suelo.

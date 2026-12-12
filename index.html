@@ -63,6 +63,23 @@
   .tag.heat{background:#fde4d0;color:#9a4512}
   .tag.frost{background:#dfe9f7;color:#264f86}
   .dhead .tag{margin-top:4px}
+  .tabs{display:flex;gap:4px;margin-top:18px;border-bottom:2px solid var(--line)}
+  .tabs button{background:transparent;color:var(--muted);border:none;border-bottom:3px solid transparent;border-radius:0;padding:8px 14px;font-weight:600;margin-bottom:-2px}
+  .tabs button[aria-selected="true"]{color:var(--green);border-bottom-color:var(--green)}
+  .mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+  .mini .kpi .val{font-size:18px}
+  .bars{display:flex;flex-direction:column;gap:6px}
+  .bar-row{display:grid;grid-template-columns:150px minmax(80px,480px) 140px;gap:8px;align-items:center;font-size:13px}
+  .bar-row .n{white-space:nowrap;text-align:left!important}
+  .bar-track{height:14px;position:relative}
+  .bar-fill{height:14px;background:var(--green);border-radius:0 4px 4px 0;min-width:2px}
+  .bar-row:hover .bar-fill{background:#244a2e}
+  .bar-row .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .ppto-grid input{width:92px;padding:2px 4px;text-align:right;font-size:12px}
+  .ppto-grid td,.ppto-grid th{padding:3px 4px;white-space:nowrap}
+  td.mes-act{background:var(--green-2)}
+  #cierre,#cierreMes,#cumpl,#riego{overflow-x:auto}
+  #cierre table,#cierreMes table{min-width:680px}
   .empty{color:var(--muted);font-size:12px;font-style:italic}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:900px){.grid2{grid-template-columns:1fr}}
@@ -146,10 +163,29 @@
     <p class="note">Las labores marcadas como <em>sensibles al clima</em> (aplicaciones, herbicidas, control de sierpes) se alertan cuando el pronóstico supera los umbrales de lluvia o viento. Además, cada día se marca con <em>calor</em> si la máxima llega al umbral (riesgo de golpe de sol y estrés hídrico) o con <em>helada</em> si la mínima baja del umbral (riesgo en brotación y floración). Los umbrales son referenciales y se ajustan según criterio técnico y etiqueta del producto.</p>
   </section>
 
+  <!-- Pestañas: operación / control de gestión -->
+  <nav class="tabs" id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="plan">Planificación y libro de campo</button>
+    <button type="button" role="tab" data-tab="ppto">Presupuesto y proyección</button>
+  </nav>
+
+  <div id="tab-plan" class="tabpane">
   <!-- Tablero semanal -->
   <section>
     <h2>Semana planificada</h2>
     <div class="board" id="board"></div>
+  </section>
+
+  <!-- Indicadores de cumplimiento -->
+  <section class="panel">
+    <h2>Cumplimiento del plan</h2>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:8px">
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Período
+        <select id="cPer"><option value="semana">Semana visible</option><option value="mes">Mes de la semana visible</option><option value="temporada">Temporada completa</option></select>
+      </label>
+      <span class="note">Usa el filtro de campo de arriba. Se miden las labores con fecha hasta hoy (las futuras todavía no se pueden cumplir).</span>
+    </div>
+    <div id="cumpl"></div>
   </section>
 
   <!-- Riego -->
@@ -184,21 +220,7 @@
       <datalist id="campos"></datalist>
     </div>
 
-    <!-- Presupuesto -->
-    <div class="panel">
-      <h2>Proyección presupuestaria de la semana</h2>
-      <div id="budget"></div>
-      <div style="margin-top:10px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
-        <label class="note" style="display:flex;flex-direction:column;gap:3px">Mes base del presupuesto (pesos de…)
-          <select id="mesBase"></select>
-        </label>
-      </div>
-      <div id="reajuste" style="margin-top:8px"></div>
-    </div>
-  </section>
-
-  <!-- Bitácora -->
-  <section class="grid2">
+    <!-- Bitácora -->
     <div class="panel">
       <h2>Libro de campo: nuevo registro</h2>
       <form class="add" id="logForm">
@@ -211,6 +233,9 @@
       </form>
       <p class="note">Los registros no se borran: si uno está errado se <em>anula</em> indicando el motivo, para que quede la trazabilidad.</p>
     </div>
+  </section>
+
+  <section>
     <div class="panel">
       <h2>Libro de campo: historial</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -222,6 +247,50 @@
       <div class="log" id="log"></div>
     </div>
   </section>
+  </div><!-- /tab-plan -->
+
+  <div id="tab-ppto" class="tabpane" hidden>
+  <!-- Presupuesto de temporada y proyección de cierre -->
+  <section class="panel">
+    <h2>Presupuesto de temporada y proyección de cierre</h2>
+    <p class="note" id="pptoInfo"></p>
+    <div id="cierre"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:14px 0 8px">
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Detalle mensual de
+        <select id="pCat"><option value="">Todas las categorías</option></select>
+      </label>
+    </div>
+    <div id="cierreMes"></div>
+    <details style="margin-top:12px" id="pptoEdit">
+      <summary style="cursor:pointer;color:var(--green);font-weight:600">Editar presupuesto y gasto contable de la temporada</summary>
+      <p class="note">Cada celda es un monto en pesos. Presupuesto: lo aprobado para la temporada. Gasto contable: lo contabilizado en meses ya cerrados (por ejemplo, desde el control de presupuesto o la contabilidad). Los cambios se guardan solo en este navegador.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="eTipo"><option value="ppto">Presupuesto</option><option value="real">Gasto contable</option></select>
+        <button class="ghost small" type="button" id="pptoCsv">Descargar como CSV</button>
+        <label class="ghost small" style="border:1px solid var(--green);color:var(--green);border-radius:7px;padding:3px 8px;cursor:pointer;font-size:12px">Cargar CSV<input type="file" id="pptoImp" accept=".csv" hidden></label>
+        <button class="ghost small" type="button" id="pptoReset">Restablecer ejemplo</button>
+        <button class="ghost small" type="button" id="pptoVaciar">Dejar en cero</button>
+      </div>
+      <div id="pptoGrid" style="overflow-x:auto"></div>
+    </details>
+  </section>
+
+  <section class="grid2">
+    <div class="panel">
+      <h2>Proyección presupuestaria de la semana</h2>
+      <div id="budget"></div>
+    </div>
+    <div class="panel">
+      <h2>Reajuste por IPC</h2>
+      <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+        <label class="note" style="display:flex;flex-direction:column;gap:3px">Mes base del presupuesto (pesos de…)
+          <select id="mesBase"></select>
+        </label>
+      </div>
+      <div id="reajuste" style="margin-top:8px"></div>
+    </div>
+  </section>
+  </div><!-- /tab-ppto -->
 
   <section class="panel">
     <h2>Respaldo de datos</h2>
@@ -268,7 +337,7 @@ const MOTIVOS = ['Clima','Maquinaria','Personal','Falta de insumo','Prestador de
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 
-const fmtCLP = v => v==null||isNaN(v) ? '—' : '$' + Math.round(v).toLocaleString('es-CL');
+const fmtCLP = v => v==null||isNaN(v) ? '—' : (Math.round(v) < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('es-CL');
 const fmtNum = (v,d=2) => v==null||isNaN(v) ? '—' : Number(v).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -309,13 +378,43 @@ function semilla(){
       L('2026-12-19','Huerto Orgánico','HO19','Monitoreo','Monitoreo de plagas y estado sanitario',60000,'CLP'),
     ],
     bitacora:[],
-    cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7, ...CFG_NUEVA }
+    cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7, ...CFG_NUEVA },
+    ppto: pptoEjemplo()
   };
 }
 // Parámetros agregados después de la primera versión: se completan también en datos ya guardados o respaldos antiguos.
 // Kc 1,00 y eficiencia 90% (goteo) son SUPUESTOS referenciales: se ajustan con el asesor según estado del huerto.
 const CFG_NUEVA = { uCalor:32, uHelada:0, kc:1, efic:90 };
-function conDefaults(s){ s.cfg = { ...CFG_NUEVA, ...s.cfg }; return s; }
+function conDefaults(s){ s.cfg = { ...CFG_NUEVA, ...s.cfg }; if(!s.ppto) s.ppto = pptoEjemplo(); return s; }
+
+/* Presupuesto de temporada (jul 2026 – jun 2027) en pesos.
+   Los montos son DE EJEMPLO (inventados para la demostración, no provienen del presupuesto real de Lircay).
+   "real" = gasto contable de los meses ya cerrados; se reemplaza en "Editar presupuesto" o cargando un CSV. */
+const MESES_TEMP = ['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06'];
+const MES_ACTUAL = iso(new Date()).slice(0,7);
+const nombreMes = m => { const [y,mm] = m.split('-').map(Number); return `${MESES[mm-1].slice(0,3).toLowerCase()} ${String(y).slice(2)}`; };
+function pptoEjemplo(){
+  //            categoría                    total temporada   perfil mensual (jul → jun)
+  const base = [['Aplicación fitosanitaria', 18000000, [0,1,2,3,3,3,2,1,1,1,0,0]],
+                ['Herbicida',                 9000000, [0,2,2,2,1,1,0,0,1,1,0,0]],
+                ['Control de sierpes',        4800000, [0,0,0,1,2,2,2,1,0,0,0,0]],
+                ['Fertirriego',              12000000, [0,0,1,2,3,3,3,2,1,0,0,0]],
+                ['Riego',                     6000000, [0,0,0,1,2,2,2,2,1,0,0,0]],
+                ['Poda',                      7200000, [3,2,0,0,0,0,0,0,0,0,1,2]],
+                ['Mantención',                4800000, [1,1,1,1,1,1,1,1,1,1,1,1]],
+                ['Limpieza y despeje',        2400000, [1,1,1,1,1,1,1,1,1,1,1,1]],
+                ['Monitoreo',                 1800000, [1,1,1,1,1,1,1,1,1,1,1,1]],
+                ['Cosecha',                  15000000, [0,0,0,0,0,0,0,2,3,0,0,0]]];
+  const ppto = {}, real = {};
+  base.forEach(([cat, total, perfil], i) => {
+    const suma = perfil.reduce((a,b)=>a+b,0); ppto[cat] = {}; real[cat] = {};
+    MESES_TEMP.forEach((m,j) => {
+      ppto[cat][m] = Math.round(total*perfil[j]/suma/1000)*1000;
+      if(m < MES_ACTUAL) real[cat][m] = Math.round(ppto[cat][m]*(0.9 + ((i*7+j*3)%5)*0.06)/1000)*1000;  // variación ±10% de ejemplo
+    });
+  });
+  return { ejemplo:true, ppto, real };
+}
 function cargar(){
   try{ const s = localStorage.getItem(STORE_KEY); if(s) return conDefaults(JSON.parse(s)); }catch(e){ /* almacenamiento no disponible */ }
   return semilla();
@@ -560,7 +659,140 @@ function renderFoot(){
     UTM e IPC 2026 extraídos por web scraping de la <a href="https://www.sii.cl/valores_y_fechas/utm/utm2026.htm" target="_blank" rel="noopener">tabla publicada por el SII</a> (IPC elaborado por el INE).</p>
     <p>Las labores precargadas son <b>de ejemplo</b>, basadas en labores habituales de Lircay; sus montos son referenciales y no provienen de facturas. Prototipo académico — Laboratorio 1, Inteligencia Artificial para la Gestión, MBA Universidad de Talca. Autora: Rosario Alcaíno.</p>`;
 }
-function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderRiego(); renderBudget(); renderLog(); }
+/* ---------- Cumplimiento del plan (pestaña Planificación) ---------- */
+function rangoPeriodo(){
+  const per = document.getElementById('cPer').value;
+  if(per === 'semana') return [iso(weekStart), iso(addDays(weekStart,6)), 'la semana visible'];
+  if(per === 'mes'){ const y = weekStart.getFullYear(), m = weekStart.getMonth(); return [iso(new Date(y,m,1)), iso(new Date(y,m+1,0)), `${MESES[m].toLowerCase()} ${y}`]; }
+  return ['2026-07-01','2027-06-30','la temporada 2026-2027'];
+}
+function statsCumpl(ls){
+  const hoyS = iso(new Date());
+  // Se evalúa una labor si su fecha ya pasó o si ya se le registró un resultado
+  const ev = ls.filter(l => l.fecha <= hoyS || l.estado !== 'Planificada');
+  const c = e => ev.filter(l => l.estado === e).length;
+  const s = { ev:ev.length, cumplida:c('Cumplida'), parcial:c('Parcial'), noc:c('No cumplida'), atrasada:ev.filter(l => l.estado==='Planificada').length, futuras:ls.length-ev.length };
+  s.pct = s.ev ? s.cumplida/s.ev*100 : null; return s;
+}
+function renderCumpl(){
+  const [desde, hasta, nombre] = rangoPeriodo(), fc = document.getElementById('fCampo').value;
+  const ls = S.labores.filter(l => l.fecha >= desde && l.fecha <= hasta && (!fc || l.campo === fc));
+  const s = statsCumpl(ls);
+  const campoDe = e => e.laborId ? S.labores.find(l => l.id === e.laborId)?.campo : null;
+  const regs = S.bitacora.filter(e => !e.anulada && e.fecha >= desde && e.fecha <= hasta && ['No cumplimiento','Cambio'].includes(e.tipo) && (!fc || campoDe(e) === fc));
+  const reprog = regs.filter(e => e.tipo === 'Cambio').length;
+  const diasClima = new Set(regs.filter(e => e.motivo === 'Clima').map(e => e.fecha)).size;
+  const tile = (lbl, val, src) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="src">${src}</div></div>`;
+  let html = `<div class="mini">
+    ${tile('Cumplimiento', s.pct==null ? '—' : fmtNum(s.pct,0)+'%', s.ev ? `${s.cumplida} de ${s.ev} labores evaluables` : 'sin labores evaluables aún')}
+    ${tile('Parciales', s.parcial, 'cumplidas en parte')}
+    ${tile('No cumplidas', s.noc, 'con motivo en el libro')}
+    ${tile('Atrasadas', s.atrasada, 'fecha pasada y sin cerrar')}
+    ${tile('Reprogramaciones', reprog, 'cambios de fecha registrados')}
+    ${tile('Días perdidos por clima', diasClima, 'días con labores no cumplidas o movidas por clima')}
+  </div>`;
+  // Por campo (solo si no hay filtro de campo)
+  if(!fc && s.ev){
+    const campos = [...new Set(ls.map(l => l.campo))].sort();
+    if(campos.length > 1) html += `<table style="margin-bottom:12px"><thead><tr><th>Campo</th><th class="n">Evaluables</th><th class="n">Cumplidas</th><th class="n">Parciales</th><th class="n">No cumplidas</th><th class="n">Atrasadas</th><th class="n">Cumplimiento</th></tr></thead><tbody>` +
+      campos.map(c => { const x = statsCumpl(ls.filter(l => l.campo === c)); return `<tr><td>${esc(c)}</td><td class="n">${x.ev}</td><td class="n">${x.cumplida}</td><td class="n">${x.parcial}</td><td class="n">${x.noc}</td><td class="n">${x.atrasada}</td><td class="n">${x.pct==null?'—':fmtNum(x.pct,0)+'%'}</td></tr>`; }).join('') + '</tbody></table>';
+  }
+  // Motivos ordenados de mayor a menor (Pareto)
+  const cuenta = {}; regs.forEach(e => cuenta[e.motivo] = (cuenta[e.motivo]||0) + 1);
+  const ord = Object.entries(cuenta).sort((a,b) => b[1]-a[1]), tot = regs.length, max = ord[0]?.[1] || 1;
+  let acum = 0;
+  html += `<h2 style="font-size:13px;margin-top:4px">Motivos de no cumplimiento y reprogramación (${esc(nombre)})</h2>` + (ord.length ? `<div class="bars" role="table" aria-label="Motivos de no cumplimiento">` + ord.map(([m,n]) => {
+      acum += n; const pa = acum/tot*100;
+      return `<div class="bar-row" role="row" title="${esc(m)}: ${n} registro(s), ${fmtNum(n/tot*100,0)}% del total; acumulado ${fmtNum(pa,0)}%"><span role="cell">${esc(m)}</span><span class="bar-track" role="cell"><span class="bar-fill" style="display:block;width:${n/max*100}%"></span></span><span class="n" role="cell">${n} · ${fmtNum(pa,0)}% acum.</span></div>`;
+    }).join('') + `</div><p class="note">Ordenados de mayor a menor: los primeros motivos explican la mayor parte de los atrasos y son donde conviene actuar primero.</p>`
+    : `<p class="empty">Sin registros de no cumplimiento ni reprogramación en ${esc(nombre)}. Al marcar una labor como "No cumplida", "Parcial" o "Reprogramada", su motivo aparece aquí.</p>`);
+  html += s.futuras ? `<p class="note">${s.futuras} labor(es) del período todavía no llegan a su fecha.</p>` : '';
+  document.getElementById('cumpl').innerHTML = html;
+}
+
+/* ---------- Presupuesto de temporada y proyección de cierre (pestaña Presupuesto) ---------- */
+function calcCierre(){
+  // Por categoría y mes: presupuesto, real, comprometido y proyección
+  const cats = [...new Set([...Object.keys(S.ppto.ppto), ...S.labores.map(l => l.categoria)])];
+  const R = {}; let sinConv = 0;
+  cats.forEach(c => { R[c] = {}; MESES_TEMP.forEach(m => R[c][m] = { ppto: Number(S.ppto.ppto[c]?.[m]) || 0, realPlan:0, comp:0 }); });
+  S.labores.forEach(l => {
+    const m = l.fecha.slice(0,7); if(!R[l.categoria]?.[m]) return;
+    const p = aCLP(l.monto, l.moneda); if(p == null){ sinConv++; return; }
+    const x = R[l.categoria][m];
+    if(l.estado === 'Cumplida') x.realPlan += l.montoReal != null ? Number(l.montoReal) : p;
+    else if(l.estado === 'Parcial') x.realPlan += Number(l.montoReal) || 0;
+    else if(l.estado === 'Planificada') x.comp += p;              // incluye atrasadas: siguen pendientes
+  });
+  cats.forEach(c => MESES_TEMP.forEach(m => {
+    const x = R[c][m], cont = S.ppto.real[c]?.[m];
+    if(m < MES_ACTUAL){ x.real = (cont !== undefined && cont !== null && cont !== '') ? Number(cont) : x.realPlan; x.comp = 0; x.proy = x.real; }
+    else { x.real = x.realPlan; x.proy = Math.max(x.ppto, x.real + x.comp); }
+  }));
+  return { R, cats, sinConv };
+}
+function renderCierre(){
+  const { R, cats, sinConv } = calcCierre();
+  document.getElementById('pptoInfo').innerHTML = (S.ppto.ejemplo ? '<span class="tag ej">ejemplo</span> Presupuesto y gasto contable <b>de ejemplo</b> (montos inventados para la demostración, no son los de Lircay). Se reemplazan en "Editar presupuesto" o cargando un CSV. ' : '') +
+    `Temporada jul 2026 – jun 2027, en pesos. Meses cerrados: gasto contable. Mes en curso (${nombreMes(MES_ACTUAL)}) y siguientes: lo ejecutado y planificado en el planificador.`;
+  const tot = { ppto:0, real:0, comp:0, proy:0 };
+  const filas = cats.map(c => {
+    const t = { ppto:0, real:0, comp:0, proy:0 }; MESES_TEMP.forEach(m => { for(const k in t) t[k] += R[c][m][k]; });
+    for(const k in tot) tot[k] += t[k]; return [c, t];
+  }).filter(([,t]) => t.ppto || t.real || t.comp).sort((a,b) => b[1].ppto - a[1].ppto);
+  const desv = t => { const d = t.proy - t.ppto, pc = t.ppto ? d/t.ppto*100 : null;
+    return `<td class="n ${d>0?'neg':d<0?'pos':''}">${d>0?'+':''}${fmtCLP(d)}</td><td class="n ${d>0?'neg':d<0?'pos':''}">${pc==null?'—':(pc>0?'+':'')+fmtNum(pc,1)+'%'}</td>`; };
+  const tile = (lbl, val, src, cls='') => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="src">${src}</div></div>`;
+  const dT = tot.proy - tot.ppto;
+  document.getElementById('cierre').innerHTML = `<div class="mini">
+      ${tile('Presupuesto temporada', fmtCLP(tot.ppto), 'jul 2026 – jun 2027')}
+      ${tile('Real a la fecha', fmtCLP(tot.real), tot.ppto ? `${fmtNum(tot.real/tot.ppto*100,0)}% del presupuesto` : '')}
+      ${tile('Comprometido', fmtCLP(tot.comp), 'labores planificadas pendientes')}
+      ${tile('Proyección de cierre', fmtCLP(tot.proy), 'real + lo que falta')}
+      ${tile('Desviación proyectada', (dT>0?'+':'')+fmtCLP(dT), tot.ppto ? `${dT>0?'+':''}${fmtNum(dT/tot.ppto*100,1)}% · ${dT>0?'sobre':'bajo'} presupuesto` : '', dT>0?'neg':'pos')}
+    </div>
+    <table><thead><tr><th>Categoría</th><th class="n">Presupuesto</th><th class="n">Real a la fecha</th><th class="n">Comprometido</th><th class="n">Proyección cierre</th><th class="n">Desviación</th><th class="n">%</th></tr></thead>
+    <tbody>${filas.map(([c,t]) => `<tr><td>${esc(c)}</td><td class="n">${fmtCLP(t.ppto)}</td><td class="n">${fmtCLP(t.real)}</td><td class="n">${fmtCLP(t.comp)}</td><td class="n">${fmtCLP(t.proy)}</td>${desv(t)}</tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="n">${fmtCLP(tot.ppto)}</td><td class="n">${fmtCLP(tot.real)}</td><td class="n">${fmtCLP(tot.comp)}</td><td class="n">${fmtCLP(tot.proy)}</td>${desv(tot)}</tr></tbody></table>
+    <p class="note"><b>Cómo se proyecta:</b> en los meses cerrados se toma el gasto real. En el mes en curso y los siguientes se toma lo presupuestado, salvo que lo ya ejecutado más lo planificado lo supere; en ese caso se proyecta esto último. Desviación positiva (rojo) = se gastaría más de lo presupuestado; negativa (verde) = menos. Una labor "No cumplida" libera su monto del mes; una reprogramada lo mueve al mes de su nueva fecha.</p>
+    ${sinConv ? `<div class="err-box">${sinConv} labor(es) en UF/USD no se incluyeron porque no hay conexión con mindicador.cl.</div>` : ''}`;
+  // Detalle mensual
+  const sel = document.getElementById('pCat'), v = sel.value;
+  sel.innerHTML = '<option value="">Todas las categorías</option>' + filas.map(([c]) => `<option>${esc(c)}</option>`).join(''); sel.value = filas.some(([c]) => c===v) ? v : '';
+  const usar = sel.value ? [sel.value] : cats;
+  let acP = 0, acY = 0;
+  const filasM = MESES_TEMP.map(m => {
+    const t = { ppto:0, real:0, comp:0, proy:0 }; usar.forEach(c => { for(const k in t) t[k] += R[c][m][k]; });
+    acP += t.ppto; acY += t.proy; const d = t.proy - t.ppto, act = m === MES_ACTUAL ? ' class="mes-act"' : '';
+    return `<tr><td${act}>${nombreMes(m)}${m < MES_ACTUAL ? ' <span class="note">cerrado</span>' : m === MES_ACTUAL ? ' <span class="note">en curso</span>' : ''}</td><td class="n">${fmtCLP(t.ppto)}</td><td class="n">${fmtCLP(t.real)}</td><td class="n">${fmtCLP(t.comp)}</td><td class="n">${fmtCLP(t.proy)}</td><td class="n ${d>0?'neg':d<0?'pos':''}">${d>0?'+':''}${fmtCLP(d)}</td><td class="n">${fmtCLP(acP)}</td><td class="n">${fmtCLP(acY)}</td></tr>`;
+  }).join('');
+  document.getElementById('cierreMes').innerHTML = `<table><thead><tr><th>Mes</th><th class="n">Presupuesto</th><th class="n">Real</th><th class="n">Comprometido</th><th class="n">Proyección</th><th class="n">Desviación</th><th class="n">Ppto. acumulado</th><th class="n">Proy. acumulada</th></tr></thead><tbody>${filasM}</tbody></table>`;
+  renderPptoGrid();
+}
+function renderPptoGrid(){
+  const tipo = document.getElementById('eTipo').value, cats = Object.keys(S.ppto.ppto).length ? Object.keys(S.ppto.ppto) : CATEGORIAS.filter(c => c!=='Otra');
+  const src = tipo === 'ppto' ? S.ppto.ppto : S.ppto.real;
+  document.getElementById('pptoGrid').innerHTML = `<table class="ppto-grid"><thead><tr><th>Categoría</th>${MESES_TEMP.map(m => `<th class="n">${nombreMes(m)}</th>`).join('')}</tr></thead><tbody>` +
+    cats.map(c => `<tr><td>${esc(c)}</td>${MESES_TEMP.map(m => {
+      const bloqueado = tipo === 'real' && m >= MES_ACTUAL, v = src[c]?.[m];
+      return `<td><input type="number" min="0" step="1000" value="${v ?? ''}" data-c="${esc(c)}" data-m="${m}" ${bloqueado ? 'disabled title="Mes abierto: el gasto sale de las labores del planificador"' : ''} onchange="setPpto(this)"></td>`;
+    }).join('')}</tr>`).join('') + '</tbody></table>';
+}
+function setPpto(inp){
+  const tipo = document.getElementById('eTipo').value, cat = inp.dataset.c, mes = inp.dataset.m, v = inp.value;
+  const obj = tipo === 'ppto' ? S.ppto.ppto : S.ppto.real; obj[cat] ||= {};
+  if(v === '') delete obj[cat][mes]; else obj[cat][mes] = Number(v);
+  S.ppto.ejemplo = false; guardar(); renderCierre();
+}
+function mostrarTab(t){
+  ['plan','ppto'].forEach(x => {
+    document.getElementById('tab-'+x).hidden = x !== t;
+    document.querySelector(`#tabs [data-tab="${x}"]`).setAttribute('aria-selected', x === t);
+  });
+  history.replaceState(null, '', t === 'ppto' ? '#presupuesto' : '#planificacion');
+}
+
+function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderCumpl(); renderRiego(); renderBudget(); renderCierre(); renderLog(); }
 
 /* ============================================================
    Acciones
@@ -804,6 +1036,39 @@ function init(){
       S = conDefaults(j); guardar(); refrescarCampos(); init2(); await cargarClima(); renderAll(); }
     catch(err){ toastErr(`Respaldo: ${err.message}`); }
     e.target.value = '';
+  };
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
+  mostrarTab(location.hash === '#presupuesto' ? 'ppto' : 'plan');
+  document.getElementById('cPer').onchange = renderCumpl;
+  document.getElementById('pCat').onchange = renderCierre;
+  document.getElementById('eTipo').onchange = renderPptoGrid;
+  document.getElementById('pptoCsv').onclick = () => {
+    const cats = Object.keys(S.ppto.ppto), filas = [['categoria','tipo',...MESES_TEMP].join(';')];
+    [['ppto','presupuesto'],['real','gasto contable']].forEach(([k,nom]) => cats.forEach(c => filas.push([c, nom, ...MESES_TEMP.map(m => S.ppto[k][c]?.[m] ?? '')].map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'))));
+    descargar('presupuesto_temporada_lircay.csv', '﻿' + filas.join('\n'), 'text/csv');
+  };
+  document.getElementById('pptoImp').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    try{
+      const filas = leerCsv(await f.text()), enc = filas[0].map(normCol);
+      const iC = enc.indexOf('CATEGORIA'), iT = enc.indexOf('TIPO'), meses = MESES_TEMP.map(m => enc.indexOf(m));
+      if(iC < 0 || iT < 0 || meses.every(i => i < 0)) throw new Error('el CSV debe tener las columnas categoria; tipo; y los meses 2026-07 … 2027-06 (descarga el CSV para ver el formato)');
+      const num = v => { const s = String(v ?? '').trim(); if(!s) return null; const n = Number(s.replace(/[^\d,-]/g,'').replace(',','.')); return isNaN(n) ? null : n; };
+      const nuevo = { ejemplo:false, ppto:{}, real:{} };
+      filas.slice(1).forEach(f => {
+        const c = String(f[iC] ?? '').trim(); if(!c) return;
+        const k = /gasto|real|contab/i.test(f[iT]) ? 'real' : 'ppto'; nuevo[k][c] ||= {};
+        MESES_TEMP.forEach((m,j) => { const v = meses[j] >= 0 ? num(f[meses[j]]) : null; if(v != null && (k === 'ppto' || m < MES_ACTUAL)) nuevo[k][c][m] = v; });
+      });
+      Object.keys(nuevo.real).forEach(c => nuevo.ppto[c] ||= {});
+      S.ppto = nuevo; guardar(); renderAll();
+    }catch(err){ toastErr(`Presupuesto: ${err.message}`); }
+    e.target.value = '';
+  };
+  document.getElementById('pptoReset').onclick = () => { if(!confirm('¿Volver al presupuesto de ejemplo? Se reemplazan los montos que ingresaste.')) return; S.ppto = pptoEjemplo(); guardar(); renderAll(); };
+  document.getElementById('pptoVaciar').onclick = () => {
+    if(!confirm('¿Dejar el presupuesto y el gasto contable en cero para ingresar los propios?')) return;
+    const p = {}; Object.keys(S.ppto.ppto).forEach(c => p[c] = {}); S.ppto = { ejemplo:false, ppto:p, real:{} }; guardar(); renderAll();
   };
   document.getElementById('impAgrott').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
