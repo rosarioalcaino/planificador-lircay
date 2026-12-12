@@ -1,0 +1,143 @@
+{
+ "meta": {
+  "fuente": "Servicio de Impuestos Internos (SII) - Valores UTM, UTA e IPC 2026",
+  "url": "https://www.sii.cl/valores_y_fechas/utm/utm2026.htm",
+  "tabla_html": "table#table_export",
+  "fecha_extraccion": "2026-12-12",
+  "nota": "IPC base 2023=100 (INE). Celdas vacías del SII se guardan como null (IPC de diciembre aún no publicado)."
+ },
+ "datos": [
+  {
+   "anio": 2026,
+   "mes_num": 1,
+   "mes": "Enero",
+   "utm": 69751.0,
+   "uta": 837012.0,
+   "ipc_puntos": 109.71,
+   "var_mensual_pct": 0.4,
+   "var_acumulada_pct": 0.4,
+   "var_12m_pct": 2.8
+  },
+  {
+   "anio": 2026,
+   "mes_num": 2,
+   "mes": "Febrero",
+   "utm": 69611.0,
+   "uta": 835332.0,
+   "ipc_puntos": 109.7,
+   "var_mensual_pct": 0.0,
+   "var_acumulada_pct": 0.4,
+   "var_12m_pct": 2.4
+  },
+  {
+   "anio": 2026,
+   "mes_num": 3,
+   "mes": "Marzo",
+   "utm": 69889.0,
+   "uta": 838668.0,
+   "ipc_puntos": 110.75,
+   "var_mensual_pct": 1.0,
+   "var_acumulada_pct": 1.4,
+   "var_12m_pct": 2.8
+  },
+  {
+   "anio": 2026,
+   "mes_num": 4,
+   "mes": "Abril",
+   "utm": 69889.0,
+   "uta": 838668.0,
+   "ipc_puntos": 112.18,
+   "var_mensual_pct": 1.3,
+   "var_acumulada_pct": 2.7,
+   "var_12m_pct": 4.0
+  },
+  {
+   "anio": 2026,
+   "mes_num": 5,
+   "mes": "Mayo",
+   "utm": 70588.0,
+   "uta": 847056.0,
+   "ipc_puntos": 112.37,
+   "var_mensual_pct": 0.2,
+   "var_acumulada_pct": 2.8,
+   "var_12m_pct": 3.9
+  },
+  {
+   "anio": 2026,
+   "mes_num": 6,
+   "mes": "Junio",
+   "utm": 71506.0,
+   "uta": 858072.0,
+   "ipc_puntos": 112.35,
+   "var_mensual_pct": 0.0,
+   "var_acumulada_pct": 2.8,
+   "var_12m_pct": 4.3
+  },
+  {
+   "anio": 2026,
+   "mes_num": 7,
+   "mes": "Julio",
+   "utm": 71649.0,
+   "uta": 859788.0,
+   "ipc_puntos": 112.45,
+   "var_mensual_pct": 0.1,
+   "var_acumulada_pct": 2.9,
+   "var_12m_pct": 3.5
+  },
+  {
+   "anio": 2026,
+   "mes_num": 8,
+   "mes": "Agosto",
+   "utm": 71649.0,
+   "uta": 859788.0,
+   "ipc_puntos": 113.15,
+   "var_mensual_pct": 0.6,
+   "var_acumulada_pct": 3.6,
+   "var_12m_pct": 4.1
+  },
+  {
+   "anio": 2026,
+   "mes_num": 9,
+   "mes": "Septiembre",
+   "utm": 71721.0,
+   "uta": 860652.0,
+   "ipc_puntos": 113.59,
+   "var_mensual_pct": 0.4,
+   "var_acumulada_pct": 4.0,
+   "var_12m_pct": 4.1
+  },
+  {
+   "anio": 2026,
+   "mes_num": 10,
+   "mes": "Octubre",
+   "utm": 72151.0,
+   "uta": 865812.0,
+   "ipc_puntos": 114.13,
+   "var_mensual_pct": 0.5,
+   "var_acumulada_pct": 4.5,
+   "var_12m_pct": 4.5
+  },
+  {
+   "anio": 2026,
+   "mes_num": 11,
+   "mes": "Noviembre",
+   "utm": 72440.0,
+   "uta": 869280.0,
+   "ipc_puntos": 114.77,
+   "var_mensual_pct": 0.6,
+   "var_acumulada_pct": 5.0,
+   "var_12m_pct": 4.8
+  },
+  {
+   "anio": 2026,
+   "mes_num": 12,
+   "mes": "Diciembre",
+   "utm": 72802.0,
+   "uta": 873624.0,
+   "ipc_puntos": null,
+   "var_mensual_pct": null,
+   "var_acumulada_pct": null,
+   "var_12m_pct": null
+  }
+ ]
+}

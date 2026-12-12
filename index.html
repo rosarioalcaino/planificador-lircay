@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planificador Lircay · labores, clima y presupuesto</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --card:#ffffff; --ink:#1f2a22; --muted:#66705f; --line:#e2ddd0;
+    --green:#2f5d3a; --green-2:#e6efe3; --amber:#b5711b; --amber-2:#fbefd9;
+    --red:#a23b2a; --red-2:#f7e1dc; --blue:#2c5a7a; --blue-2:#e1ecf3;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.4}
+  header{background:var(--green);color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:20px;letter-spacing:.2px}
+  header p{margin:4px 0 0;opacity:.85;font-size:13px}
+  main{max-width:1400px;margin:0 auto;padding:16px 20px 40px}
+  section{margin-top:18px}
+  h2{font-size:15px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.6px;color:var(--green)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+  .kpi .lbl{font-size:12px;color:var(--muted)}
+  .kpi .val{font-size:20px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .src{font-size:11px;color:var(--muted);margin-top:2px}
+  .status{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:var(--green-2);color:var(--green);border:1px solid #cfdfca}
+  .chip.err{background:var(--red-2);color:var(--red);border-color:#ecc4bb}
+  .chip.load{background:#eee;color:#555;border-color:#ddd}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .toolbar label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  input,select,textarea,button{font:inherit;color:inherit}
+  input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:#fff}
+  textarea{resize:vertical}
+  button{border:1px solid var(--green);background:var(--green);color:#fff;border-radius:7px;padding:6px 12px;cursor:pointer}
+  button.ghost{background:#fff;color:var(--green)}
+  button.small{padding:3px 8px;font-size:12px}
+  button:disabled{opacity:.5;cursor:default}
+  .weeknav{display:flex;align-items:center;gap:6px}
+  .weeknav strong{min-width:210px;text-align:center}
+  .board{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}
+  .day{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);min-height:220px;display:flex;flex-direction:column}
+  .day.today{outline:2px solid var(--green)}
+  .dhead{padding:8px 10px;border-bottom:1px solid var(--line)}
+  .dhead .dname{font-weight:650}
+  .wx{font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+  .wx.bad{color:var(--red);font-weight:600}
+  .dbody{padding:8px;display:flex;flex-direction:column;gap:7px;flex:1}
+  .labor{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:7px 8px;background:#fcfcfa;font-size:13px}
+  .labor.s-Cumplida{border-left-color:var(--green)}
+  .labor.s-Parcial{border-left-color:var(--amber)}
+  .labor.s-No-cumplida{border-left-color:var(--red)}
+  .labor .t{font-weight:600}
+  .labor .m{color:var(--muted);font-size:12px}
+  .labor select{width:100%;margin-top:5px;padding:3px 5px;font-size:12px}
+  .labor .real{display:flex;gap:4px;align-items:center;margin-top:4px;font-size:12px}
+  .labor .real input{width:100%;padding:2px 5px}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:99px;margin:3px 3px 0 0}
+  .tag.risk{background:var(--red-2);color:var(--red)}
+  .tag.ej{background:#efefef;color:#666}
+  .tag.cat{background:var(--blue-2);color:var(--blue)}
+  .empty{color:var(--muted);font-size:12px;font-style:italic}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+  .neg{color:var(--red)} .pos{color:var(--green)}
+  form.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
+  form.add label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  form.add .wide{grid-column:1/-1}
+  .chk{flex-direction:row!important;align-items:center;gap:6px!important;color:var(--ink)!important}
+  .log{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow:auto}
+  .entry{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fcfcfa}
+  .entry .h{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+  .entry .b{margin-top:3px}
+  .entry.void{opacity:.55}
+  .entry.void .b{text-decoration:line-through}
+  .note{font-size:12px;color:var(--muted)}
+  dialog{border:none;border-radius:12px;padding:0;max-width:480px;width:94%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  dialog form{padding:18px;display:flex;flex-direction:column;gap:10px}
+  dialog h3{margin:0;font-size:16px}
+  dialog label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  .row{display:flex;gap:8px;justify-content:flex-end}
+  .err-box{background:var(--red-2);color:var(--red);padding:8px 10px;border-radius:8px;font-size:13px;margin-top:8px}
+  footer{max-width:1400px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--muted)}
+  footer a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Planificador Lircay — labores, clima y presupuesto</h1>
+  <p>Planificación semanal de labores agrícolas, proyección presupuestaria y libro de campo con el registro de motivos, cambios y decisiones.</p>
+</header>
+
+<main>
+  <!-- Indicadores -->
+  <section>
+    <h2>Indicadores para la proyección</h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <!-- Barra de control -->
+  <section>
+    <div class="toolbar">
+      <div class="weeknav">
+        <button class="ghost small" id="prevW" title="Semana anterior">◀</button>
+        <strong id="weekLbl"></strong>
+        <button class="ghost small" id="nextW" title="Semana siguiente">▶</button>
+        <button class="ghost small" id="todayW">Hoy</button>
+      </div>
+      <label>Localidad del pronóstico
+        <span style="display:flex;gap:4px"><input id="lugarIn" size="14" placeholder="Ej: Pelarco"><button class="small" id="lugarBtn">Buscar</button></span>
+      </label>
+      <label>Campo / huerto
+        <select id="fCampo"><option value="">Todos</option></select>
+      </label>
+      <label>Estado
+        <select id="fEstado"><option value="">Todos</option></select>
+      </label>
+      <label>Buscar labor
+        <input id="fTxt" placeholder="sierpes, riego, CT10…">
+      </label>
+      <label>Umbral lluvia (mm/día)
+        <input id="uLluvia" type="number" min="0" step="0.5" style="width:90px">
+      </label>
+      <label>Umbral viento (km/h)
+        <input id="uViento" type="number" min="0" step="1" style="width:90px">
+      </label>
+      <button class="ghost" id="refresh">↻ Actualizar datos</button>
+    </div>
+    <p class="note">Las labores marcadas como <em>sensibles al clima</em> (aplicaciones, herbicidas, control de sierpes) se alertan cuando el pronóstico supera los umbrales. Los umbrales son referenciales y se ajustan según criterio técnico y etiqueta del producto.</p>
+  </section>
+
+  <!-- Tablero semanal -->
+  <section>
+    <h2>Semana planificada</h2>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="grid2">
+    <!-- Nueva labor -->
+    <div class="panel">
+      <h2>Agregar labor</h2>
+      <form class="add" id="addForm">
+        <label>Fecha<input type="date" name="fecha" required></label>
+        <label>Campo / huerto<input name="campo" list="campos" required placeholder="Torremolino"></label>
+        <label>Sector / cuartel<input name="sector" placeholder="CT10, E1, HO19…"></label>
+        <label>Categoría<select name="categoria" id="catSel"></select></label>
+        <label class="wide">Descripción<input name="descripcion" required placeholder="Ej: Control de sierpes con máquinas de espalda"></label>
+        <label>Costo presupuestado<input name="monto" type="number" min="0" step="any" required></label>
+        <label>Moneda<select name="moneda"><option>CLP</option><option>UF</option><option>USD</option></select></label>
+        <label class="chk"><input type="checkbox" name="sensible" id="sensChk"> Sensible al clima</label>
+        <button type="submit">Agregar a la planificación</button>
+      </form>
+      <datalist id="campos"></datalist>
+    </div>
+
+    <!-- Presupuesto -->
+    <div class="panel">
+      <h2>Proyección presupuestaria de la semana</h2>
+      <div id="budget"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+        <label class="note" style="display:flex;flex-direction:column;gap:3px">Mes base del presupuesto (pesos de…)
+          <select id="mesBase"></select>
+        </label>
+      </div>
+      <div id="reajuste" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- Bitácora -->
+  <section class="grid2">
+    <div class="panel">
+      <h2>Libro de campo: nuevo registro</h2>
+      <form class="add" id="logForm">
+        <label>Fecha del hecho<input type="date" name="fecha" required></label>
+        <label>Tipo<select name="tipo"><option>Decisión</option><option>Cambio</option><option>Observación</option><option>No cumplimiento</option></select></label>
+        <label>Motivo<select name="motivo" id="motivoSel1"></select></label>
+        <label>Registrado por (cargo)<input name="quien" required placeholder="Ej: Control de gestión"></label>
+        <label class="wide">Detalle<textarea name="detalle" rows="3" required placeholder="Qué pasó, qué se decidió y por qué"></textarea></label>
+        <button type="submit">Guardar en el libro de campo</button>
+      </form>
+      <p class="note">Los registros no se borran: si uno está errado se <em>anula</em> indicando el motivo, para que quede la trazabilidad.</p>
+    </div>
+    <div class="panel">
+      <h2>Libro de campo: historial</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="lTipo"><option value="">Todos los tipos</option><option>No cumplimiento</option><option>Cambio</option><option>Decisión</option><option>Observación</option></select>
+        <select id="lMotivo"><option value="">Todos los motivos</option></select>
+        <input id="lTxt" placeholder="Buscar en el libro">
+        <button class="ghost small" id="expLog">Exportar CSV</button>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Respaldo de datos</h2>
+    <p class="note">La planificación y el libro de campo se guardan en este navegador. Descarga un respaldo para guardarlo o compartirlo, y cárgalo en otro equipo.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="ghost" id="expJson">Descargar respaldo (JSON)</button>
+      <label class="ghost" style="border:1px solid var(--green);color:var(--green);border-radius:7px;padding:6px 12px;cursor:pointer">Cargar respaldo<input type="file" id="impJson" accept=".json" hidden></label>
+      <button class="ghost" id="clearEj">Quitar datos de ejemplo</button>
+    </div>
+  </section>
+</main>
+
+<footer id="foot"></footer>
+
+<!-- Diálogo: motivo de no cumplimiento / reprogramación -->
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3 id="dlgTitle">Registrar motivo</h3>
+    <div class="note" id="dlgInfo"></div>
+    <label>Motivo<select name="motivo" id="motivoSel2" required></select></label>
+    <label>Detalle<textarea name="detalle" rows="3" required placeholder="Ej: lluvia de la madrugada impidió entrar con el turbo"></textarea></label>
+    <label>Registrado por (cargo)<input name="quien" required placeholder="Ej: Jefe de campo"></label>
+    <label id="nfWrap">Nueva fecha (si se reprograma)<input type="date" name="nuevaFecha"></label>
+    <div class="row"><button type="button" class="ghost" id="dlgCancel">Cancelar</button><button type="submit" value="ok">Guardar</button></div>
+  </form>
+</dialog>
+
+<script>
+/* ============================================================
+   Configuración y utilidades
+   ============================================================ */
+const STORE_KEY = 'lircay-planificador-v1';
+const CATEGORIAS = ['Aplicación fitosanitaria','Herbicida','Control de sierpes','Fertirriego','Riego','Poda','Mantención','Limpieza y despeje','Monitoreo','Cosecha','Otra'];
+const SENSIBLES = ['Aplicación fitosanitaria','Herbicida','Control de sierpes'];
+const ESTADOS = ['Planificada','Cumplida','Parcial','No cumplida','Reprogramada'];
+const MOTIVOS = ['Clima','Maquinaria','Personal','Falta de insumo','Prestador de servicio','Riego','Decisión de gerencia','Prioridad operacional','Presupuesto','Otro'];
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+
+const fmtCLP = v => v==null||isNaN(v) ? '—' : '$' + Math.round(v).toLocaleString('es-CL');
+const fmtNum = (v,d=2) => v==null||isNaN(v) ? '—' : Number(v).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseISO = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay()+6)%7; return addDays(x,-wd); };
+const fechaCorta = s => { if(!s) return '—'; const d = parseISO(s.slice(0,10)); return d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'}); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+async function getJSON(url, ms = 12000){
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try{
+    const r = await fetch(url, {signal: ctrl.signal});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  }catch(e){
+    throw new Error(e.name === 'AbortError' ? 'tiempo de espera agotado' : (e.message || 'sin conexión'));
+  }finally{ clearTimeout(t); }
+}
+
+/* ============================================================
+   Estado (se guarda en el navegador)
+   ============================================================ */
+function semilla(){
+  // Labores de EJEMPLO para la semana del 14 al 20-12-2026, basadas en labores habituales de Lircay.
+  // Los montos son referenciales (no provienen de facturas): se identifican con la etiqueta "ejemplo".
+  const L = (fecha,campo,sector,categoria,descripcion,monto,moneda) =>
+    ({id:uid(),fecha,campo,sector,categoria,descripcion,monto,moneda,montoReal:null,sensible:SENSIBLES.includes(categoria),estado:'Planificada',ejemplo:true});
+  return {
+    labores:[
+      L('2026-12-14','Torremolino','Casetas 2-5','Fertirriego','Fertilización por riego tecnificado en casetas 2, 3, 4 y 5',350000,'CLP'),
+      L('2026-12-14','Torremolino','CT10','Riego','Cambio de líneas de riego quemadas por sol',180000,'CLP'),
+      L('2026-12-15','Huerto Orgánico','HO19','Aplicación fitosanitaria','Aplicación con turbo (prestador de servicio)',12,'UF'),
+      L('2026-12-16','Santa Rosa','CT1','Control de sierpes','Control de sierpes con máquinas de espalda',220000,'CLP'),
+      L('2026-12-17','Torremolino','CT1','Limpieza y despeje','Limpieza de canal',90000,'CLP'),
+      L('2026-12-18','Torremolino','CT1-CT12','Herbicida','Aplicación de herbicida sobre hilera',15,'UF'),
+      L('2026-12-18','Torremolino','Taller','Mantención','Engrase y revisión de tractor y turbo',120000,'CLP'),
+      L('2026-12-19','Huerto Orgánico','HO19','Monitoreo','Monitoreo de plagas y estado sanitario',60000,'CLP'),
+    ],
+    bitacora:[],
+    cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7 }
+  };
+}
+function cargar(){
+  try{ const s = localStorage.getItem(STORE_KEY); if(s) return JSON.parse(s); }catch(e){ /* almacenamiento no disponible */ }
+  return semilla();
+}
+let S = cargar();
+function guardar(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){ toastErr('No se pudo guardar en este navegador. Descarga un respaldo para no perder los cambios.'); } }
+
+/* Datos externos */
+const EXT = {
+  ind:null, indErr:null, indTs:null,          // mindicador.cl (API)
+  wx:{}, wxErr:null, wxTs:null,               // Open-Meteo (API)
+  sii:null, siiErr:null                       // SII (web scraping, archivo del sitio)
+};
+
+/* Semana visible: si hoy es sábado o domingo se muestra la semana siguiente (planificación de fin de semana) */
+const hoy = new Date();
+let weekStart = mondayOf(hoy); if([0,6].includes(hoy.getDay())) weekStart = addDays(weekStart,7);
+
+/* ============================================================
+   Carga de fuentes
+   ============================================================ */
+async function cargarIndicadores(){
+  EXT.indErr = null;
+  try{
+    const j = await getJSON('https://mindicador.cl/api');
+    if(!j.uf?.valor || !j.dolar?.valor) throw new Error('respuesta sin UF o dólar');
+    EXT.ind = { uf:j.uf, dolar:j.dolar, utm:j.utm }; EXT.indTs = new Date();
+  }catch(e){ EXT.indErr = e.message; }
+}
+async function cargarClima(){
+  EXT.wxErr = null; const {lat,lon} = S.cfg.lugar;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`+
+    `&daily=precipitation_sum,precipitation_probability_max,wind_speed_10m_max,temperature_2m_max,temperature_2m_min`+
+    `&timezone=America%2FSantiago&past_days=30&forecast_days=16`;
+  try{
+    const j = await getJSON(url);
+    if(!j.daily?.time) throw new Error('respuesta sin datos diarios');
+    const d = j.daily, m = {};
+    d.time.forEach((t,i) => m[t] = { p:d.precipitation_sum[i], pp:d.precipitation_probability_max[i], w:d.wind_speed_10m_max[i], tmax:d.temperature_2m_max[i], tmin:d.temperature_2m_min[i] });
+    EXT.wx = m; EXT.wxTs = new Date(); EXT.wxDesde = d.time[0]; EXT.wxHasta = d.time[d.time.length-1];
+  }catch(e){ EXT.wxErr = e.message; }
+}
+async function cargarSII(){
+  EXT.siiErr = null;
+  try{ EXT.sii = await getJSON('data/sii_utm_ipc_2026.json'); }
+  catch(e){ EXT.siiErr = e.message; }
+}
+async function buscarLugar(q){
+  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=es&countryCode=CL`);
+  if(!j.results?.length) throw new Error(`no se encontró "${q}" en Chile`);
+  const r = j.results[0]; return { name:r.name, admin1:r.admin1 || '', lat:r.latitude, lon:r.longitude };
+}
+async function actualizarTodo(){
+  renderStatus(true);
+  await Promise.all([cargarIndicadores(), cargarClima(), cargarSII()]);
+  renderAll();
+}
+
+/* ============================================================
+   Cálculos
+   ============================================================ */
+function aCLP(monto, moneda){
+  if(monto==null || monto==='') return null;
+  if(moneda === 'CLP') return Number(monto);
+  if(!EXT.ind) return null;
+  if(moneda === 'UF') return Number(monto) * EXT.ind.uf.valor;
+  if(moneda === 'USD') return Number(monto) * EXT.ind.dolar.valor;
+  return null;
+}
+function riesgoClima(fecha){
+  const w = EXT.wx[fecha]; if(!w) return null;
+  const motivos = [];
+  if(w.p != null && w.p >= S.cfg.uLluvia) motivos.push(`lluvia ${fmtNum(w.p,1)} mm`);
+  if(w.w != null && w.w >= S.cfg.uViento) motivos.push(`viento ${fmtNum(w.w,0)} km/h`);
+  return motivos.length ? motivos.join(' y ') : null;
+}
+function laboresSemana(){
+  const desde = iso(weekStart), hasta = iso(addDays(weekStart,6));
+  const fc = document.getElementById('fCampo').value, fe = document.getElementById('fEstado').value;
+  const ft = document.getElementById('fTxt').value.trim().toLowerCase();
+  return S.labores.filter(l => l.fecha >= desde && l.fecha <= hasta)
+    .filter(l => !fc || l.campo === fc)
+    .filter(l => !fe || l.estado === fe)
+    .filter(l => !ft || `${l.descripcion} ${l.sector} ${l.categoria} ${l.campo}`.toLowerCase().includes(ft));
+}
+function ipcDe(mesNum){ return EXT.sii?.datos.find(d => d.mes_num === mesNum)?.ipc_puntos ?? null; }
+function ultimoIPC(){ const v = (EXT.sii?.datos || []).filter(d => d.ipc_puntos != null); return v[v.length-1] || null; }
+
+/* ============================================================
+   Render
+   ============================================================ */
+function renderKPIs(){
+  const k = [];
+  if(EXT.ind){
+    k.push({lbl:'UF', val:fmtCLP(EXT.ind.uf.valor), src:`mindicador.cl · ${fechaCorta(EXT.ind.uf.fecha)}`});
+    k.push({lbl:'Dólar observado', val:'$'+fmtNum(EXT.ind.dolar.valor,2), src:`mindicador.cl · ${fechaCorta(EXT.ind.dolar.fecha)}`});
+  }else{
+    k.push({lbl:'UF / Dólar', val:'Sin datos', src:'No se pudo consultar mindicador.cl'});
+  }
+  if(EXT.sii){
+    const dic = EXT.sii.datos.find(d => d.mes_num === 12), u = ultimoIPC();
+    if(dic) k.push({lbl:'UTM diciembre 2026', val:fmtCLP(dic.utm), src:`SII (extracción ${fechaCorta(EXT.sii.meta.fecha_extraccion)})`});
+    if(u) k.push({lbl:`IPC acumulado 2026 (a ${u.mes.toLowerCase()})`, val:fmtNum(u.var_acumulada_pct,1)+'%', src:`SII / INE · 12 meses: ${fmtNum(u.var_12m_pct,1)}%`});
+  }else{
+    k.push({lbl:'UTM / IPC', val:'Sin datos', src:'No se pudo leer la tabla extraída del SII'});
+  }
+  const sem = laboresSemana();
+  const riesgos = sem.filter(l => l.sensible && l.estado==='Planificada' && riesgoClima(l.fecha)).length;
+  k.push({lbl:'Labores con riesgo climático', val:String(riesgos), src:`de ${sem.length} labores visibles en la semana`});
+  document.getElementById('kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lbl">${esc(x.lbl)}</div><div class="val">${esc(x.val)}</div><div class="src">${esc(x.src)}</div></div>`).join('');
+}
+function renderStatus(cargando=false){
+  const c = (ok, txt) => `<span class="chip ${cargando?'load':(ok?'':'err')}">${cargando?'⏳':(ok?'●':'⚠')} ${esc(txt)}</span>`;
+  const t = d => d ? d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}) : '';
+  const L = S.cfg.lugar;
+  document.getElementById('status').innerHTML = cargando ? c(true,'Consultando fuentes…') : [
+    EXT.indErr ? c(false,`mindicador.cl: ${EXT.indErr}`) : c(true,`mindicador.cl consultado ${t(EXT.indTs)}`),
+    EXT.wxErr ? c(false,`Open-Meteo: ${EXT.wxErr}`) : c(true,`Open-Meteo (${L.name}${L.admin1?', '+L.admin1:''}) consultado ${t(EXT.wxTs)}`),
+    EXT.siiErr ? c(false,`Tabla SII: ${EXT.siiErr}`) : c(true,`Tabla SII extraída el ${fechaCorta(EXT.sii?.meta.fecha_extraccion)}`)
+  ].join('') + ((EXT.indErr||EXT.wxErr||EXT.siiErr) ? ' <button class="small ghost" onclick="actualizarTodo()">Reintentar</button>' : '');
+}
+function renderBoard(){
+  const fin = addDays(weekStart,6);
+  document.getElementById('weekLbl').textContent = `${weekStart.toLocaleDateString('es-CL',{day:'2-digit',month:'short'})} – ${fin.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'numeric'})}`;
+  const sem = laboresSemana(), hoyS = iso(new Date());
+  let html = '';
+  for(let i=0;i<7;i++){
+    const f = iso(addDays(weekStart,i)), w = EXT.wx[f], r = riesgoClima(f);
+    const wx = w ? `<div class="wx ${r?'bad':''}">🌧 ${fmtNum(w.p,1)} mm (${w.pp ?? '—'}%) · 💨 ${fmtNum(w.w,0)} km/h · 🌡 ${fmtNum(w.tmin,0)}–${fmtNum(w.tmax,0)}°</div>`
+                 : `<div class="wx">${EXT.wxErr ? 'Clima no disponible' : 'Fuera del rango del pronóstico'}</div>`;
+    const ls = sem.filter(l => l.fecha === f);
+    html += `<div class="day ${f===hoyS?'today':''}"><div class="dhead"><div class="dname">${DIAS[i]} ${fechaCorta(f).slice(0,5)}</div>${wx}</div><div class="dbody">` +
+      (ls.length ? ls.map(cardLabor).join('') : '<div class="empty">Sin labores</div>') + `</div></div>`;
+  }
+  document.getElementById('board').innerHTML = html;
+}
+function cardLabor(l){
+  const r = l.sensible && l.estado==='Planificada' ? riesgoClima(l.fecha) : null;
+  const clp = aCLP(l.monto, l.moneda);
+  const montoTxt = l.moneda==='CLP' ? fmtCLP(l.monto) : `${fmtNum(l.monto,2)} ${l.moneda} ≈ ${fmtCLP(clp)}`;
+  const real = ['Cumplida','Parcial'].includes(l.estado)
+    ? `<div class="real">Real $<input type="number" min="0" value="${l.montoReal ?? ''}" onchange="setReal('${l.id}',this.value)" title="Costo real en pesos"></div>` : '';
+  return `<div class="labor s-${l.estado.replace(/\s/g,'-')}">
+    <div class="t">${esc(l.descripcion)}</div>
+    <div class="m">${esc(l.campo)}${l.sector?' · '+esc(l.sector):''}</div>
+    <div class="m">${montoTxt}</div>
+    <span class="tag cat">${esc(l.categoria)}</span>${r?`<span class="tag risk" title="Supera el umbral definido">⚠ Riesgo: ${esc(r)}</span>`:''}${l.ejemplo?'<span class="tag ej" title="Monto referencial, no proviene de una factura">ejemplo</span>':''}
+    <select onchange="cambiarEstado('${l.id}',this)">${ESTADOS.map(e=>`<option ${e===l.estado?'selected':''}>${e}</option>`).join('')}</select>${real}
+  </div>`;
+}
+function renderBudget(){
+  const sem = laboresSemana(), porCat = {};
+  let tP=0,tE=0,tNo=0,sinConv=0;
+  sem.forEach(l => {
+    const p = aCLP(l.monto,l.moneda); if(p==null){ sinConv++; return; }
+    const c = porCat[l.categoria] ||= {p:0,e:0,no:0};
+    c.p += p; tP += p;
+    if(['Cumplida','Parcial'].includes(l.estado)){ const e = l.montoReal!=null ? Number(l.montoReal) : (l.estado==='Cumplida'?p:0); c.e += e; tE += e; }
+    if(l.estado==='No cumplida'){ c.no += p; tNo += p; }
+  });
+  const filas = Object.entries(porCat).sort((a,b)=>b[1].p-a[1].p).map(([k,v]) =>
+    `<tr><td>${esc(k)}</td><td class="n">${fmtCLP(v.p)}</td><td class="n">${fmtCLP(v.e)}</td><td class="n">${fmtCLP(v.no)}</td></tr>`).join('');
+  document.getElementById('budget').innerHTML = sem.length ? `
+    <table><thead><tr><th>Categoría</th><th class="n">Presupuestado</th><th class="n">Ejecutado</th><th class="n">No ejecutado</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td>Total semana</td><td class="n">${fmtCLP(tP)}</td><td class="n">${fmtCLP(tE)}</td><td class="n">${fmtCLP(tNo)}</td></tr></tbody></table>
+    <p class="note">Montos en UF y USD convertidos a pesos con el valor del día de mindicador.cl. Si una labor cumplida no tiene costo real registrado, se asume el presupuestado.</p>
+    ${sinConv?`<div class="err-box">${sinConv} labor(es) en UF/USD no se pudieron convertir porque no hay conexión con mindicador.cl.</div>`:''}`
+    : '<p class="empty">No hay labores en la semana (o en el filtro seleccionado).</p>';
+
+  // Reajuste por IPC (dato extraído del SII)
+  const base = Number(S.cfg.mesBase), ipcB = ipcDe(base), u = ultimoIPC();
+  const box = document.getElementById('reajuste');
+  if(!EXT.sii){ box.innerHTML = '<div class="err-box">Sin tabla del SII: no es posible reajustar por IPC.</div>'; return; }
+  if(!ipcB || !u){ box.innerHTML = '<p class="note">El IPC del mes base no está publicado.</p>'; return; }
+  const factor = u.ipc_puntos / ipcB;
+  box.innerHTML = `<table><tbody>
+    <tr><td>IPC ${MESES[base-1].toLowerCase()} 2026 → IPC ${u.mes.toLowerCase()} 2026</td><td class="n">${fmtNum(ipcB,2)} → ${fmtNum(u.ipc_puntos,2)}</td></tr>
+    <tr><td>Factor de reajuste</td><td class="n">${fmtNum(factor,4)} (${fmtNum((factor-1)*100,2)}%)</td></tr>
+    <tr class="tot"><td>Presupuesto semanal reajustado a pesos de ${u.mes.toLowerCase()}</td><td class="n">${fmtCLP(tP*factor)}</td></tr>
+  </tbody></table>
+  <p class="note">Útil cuando el presupuesto de la temporada se armó en pesos de un mes anterior: muestra cuánto vale hoy ese mismo presupuesto según la inflación.</p>`;
+}
+function renderLog(){
+  const ft = document.getElementById('lTipo').value, fm = document.getElementById('lMotivo').value;
+  const tx = document.getElementById('lTxt').value.trim().toLowerCase();
+  const xs = [...S.bitacora].sort((a,b)=> (b.fecha+b.ts).localeCompare(a.fecha+a.ts))
+    .filter(e => !ft || e.tipo===ft).filter(e => !fm || e.motivo===fm)
+    .filter(e => !tx || `${e.detalle} ${e.laborTxt||''} ${e.quien}`.toLowerCase().includes(tx));
+  document.getElementById('log').innerHTML = xs.length ? xs.map(e => `
+    <div class="entry ${e.anulada?'void':''}">
+      <div class="h"><span><b>${esc(e.tipo)}</b> · ${esc(e.motivo)} · ${fechaCorta(e.fecha)}</span><span>${esc(e.quien)}</span></div>
+      ${e.laborTxt?`<div class="m note">Labor: ${esc(e.laborTxt)}</div>`:''}
+      <div class="b">${esc(e.detalle)}</div>
+      ${e.clima?`<div class="note">Clima registrado (Open-Meteo): ${fmtNum(e.clima.p,1)} mm, prob. ${e.clima.pp ?? '—'}%, viento ${fmtNum(e.clima.w,0)} km/h</div>`:''}
+      <div class="note">Registrado ${new Date(e.ts).toLocaleString('es-CL')}</div>
+      ${e.anulada?`<div class="note"><b>Anulado</b> el ${new Date(e.anulada.ts).toLocaleString('es-CL')}: ${esc(e.anulada.motivo)}</div>`
+        :`<button class="small ghost" style="margin-top:4px" onclick="anular('${e.id}')">Anular</button>`}
+    </div>`).join('') : '<p class="empty">Sin registros todavía. Cuando una labor no se cumple, se reprograma o se toma una decisión, queda aquí.</p>';
+}
+function renderFoot(){
+  document.getElementById('foot').innerHTML = `
+    <p><b>Fuentes:</b> indicadores UF y dólar de la <a href="https://mindicador.cl" target="_blank" rel="noopener">API de mindicador.cl</a>;
+    pronóstico e historial del clima de la <a href="https://open-meteo.com" target="_blank" rel="noopener">API de Open-Meteo</a> (datos bajo licencia CC BY 4.0);
+    UTM e IPC 2026 extraídos por web scraping de la <a href="https://www.sii.cl/valores_y_fechas/utm/utm2026.htm" target="_blank" rel="noopener">tabla publicada por el SII</a> (IPC elaborado por el INE).</p>
+    <p>Las labores precargadas son <b>de ejemplo</b>, basadas en labores habituales de Lircay; sus montos son referenciales y no provienen de facturas. Prototipo académico — Laboratorio 1, Inteligencia Artificial para la Gestión, MBA Universidad de Talca. Autora: Rosario Alcaíno.</p>`;
+}
+function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderBudget(); renderLog(); }
+
+/* ============================================================
+   Acciones
+   ============================================================ */
+let pendiente = null;
+function cambiarEstado(id, sel){
+  const l = S.labores.find(x => x.id===id), nuevo = sel.value;
+  if(['No cumplida','Parcial','Reprogramada'].includes(nuevo)){
+    pendiente = {l, nuevo, sel, anterior:l.estado};
+    const f = document.getElementById('dlgForm'); f.reset();
+    document.getElementById('dlgTitle').textContent = nuevo==='Reprogramada' ? 'Reprogramar labor' : `Labor ${nuevo.toLowerCase()}: registrar motivo`;
+    const r = riesgoClima(l.fecha);
+    document.getElementById('dlgInfo').textContent = `${l.descripcion} — ${l.campo} ${l.sector||''} (${fechaCorta(l.fecha)})` + (r ? ` · Pronóstico del día: ${r}` : '');
+    document.getElementById('nfWrap').style.display = nuevo==='Reprogramada' ? '' : 'none';
+    f.elements.nuevaFecha.required = nuevo==='Reprogramada';
+    if(r) document.getElementById('motivoSel2').value = 'Clima';
+    document.getElementById('dlg').showModal();
+    return;
+  }
+  if(nuevo==='Cumplida' && l.montoReal==null){ const p = aCLP(l.monto,l.moneda); if(p!=null) l.montoReal = Math.round(p); }
+  l.estado = nuevo; guardar(); renderAll();
+}
+document.getElementById('dlgCancel').onclick = () => { if(pendiente) pendiente.sel.value = pendiente.anterior; pendiente = null; document.getElementById('dlg').close(); };
+document.getElementById('dlg').addEventListener('cancel', () => { if(pendiente) pendiente.sel.value = pendiente.anterior; pendiente = null; });
+document.getElementById('dlgForm').addEventListener('submit', ev => {
+  if(!pendiente) return;
+  const f = ev.target, {l, nuevo} = pendiente;
+  const w = EXT.wx[l.fecha];
+  const entrada = { id:uid(), ts:new Date().toISOString(), fecha:l.fecha, laborId:l.id,
+    laborTxt:`${l.descripcion} — ${l.campo} ${l.sector||''}`.trim(),
+    tipo: nuevo==='Reprogramada' ? 'Cambio' : 'No cumplimiento', motivo:f.elements.motivo.value,
+    detalle: f.elements.detalle.value.trim(), quien: f.elements.quien.value.trim(), clima: w ? {p:w.p, pp:w.pp, w:w.w} : null, anulada:null };
+  if(nuevo==='Reprogramada'){
+    entrada.detalle = `Reprogramada del ${fechaCorta(l.fecha)} al ${fechaCorta(f.elements.nuevaFecha.value)}. ${entrada.detalle}`;
+    l.fecha = f.elements.nuevaFecha.value; l.estado = 'Planificada';
+  }else{
+    l.estado = nuevo;
+  }
+  S.bitacora.push(entrada); pendiente = null; guardar(); renderAll();
+});
+function setReal(id, v){ const l = S.labores.find(x=>x.id===id); l.montoReal = v==='' ? null : Number(v); guardar(); renderBudget(); }
+function anular(id){
+  const e = S.bitacora.find(x=>x.id===id);
+  const m = window.prompt('Motivo de la anulación (el registro queda visible, tachado):');
+  if(!m || !m.trim()) return;
+  e.anulada = { ts:new Date().toISOString(), motivo:m.trim() }; guardar(); renderLog();
+}
+function toastErr(msg){ const s = document.getElementById('status'); s.insertAdjacentHTML('beforeend', `<span class="chip err">⚠ ${esc(msg)}</span>`); }
+function descargar(nombre, contenido, tipo){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido],{type:tipo})); a.download = nombre; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ============================================================
+   Inicialización de controles
+   ============================================================ */
+function opciones(sel, arr){ sel.insertAdjacentHTML('beforeend', arr.map(x=>`<option>${esc(x)}</option>`).join('')); }
+function refrescarCampos(){
+  const campos = [...new Set(S.labores.map(l=>l.campo))].sort();
+  const fc = document.getElementById('fCampo'), v = fc.value;
+  fc.innerHTML = '<option value="">Todos</option>' + campos.map(c=>`<option>${esc(c)}</option>`).join(''); fc.value = v;
+  document.getElementById('campos').innerHTML = [...new Set([...campos,'Torremolino','Santa Rosa','Santa Rosa 2022','Huerto Orgánico','Jardín de Variedades'])].map(c=>`<option value="${esc(c)}">`).join('');
+}
+function init(){
+  opciones(document.getElementById('fEstado'), ESTADOS);
+  opciones(document.getElementById('catSel'), CATEGORIAS);
+  opciones(document.getElementById('motivoSel1'), MOTIVOS);
+  opciones(document.getElementById('motivoSel2'), MOTIVOS);
+  opciones(document.getElementById('lMotivo'), MOTIVOS);
+  document.getElementById('mesBase').innerHTML = MESES.slice(0,11).map((m,i)=>`<option value="${i+1}">${m} 2026</option>`).join('');
+  document.getElementById('mesBase').value = S.cfg.mesBase;
+  document.getElementById('uLluvia').value = S.cfg.uLluvia;
+  document.getElementById('uViento').value = S.cfg.uViento;
+  document.getElementById('lugarIn').value = S.cfg.lugar.name;
+  refrescarCampos();
+
+  const af = document.getElementById('addForm');
+  af.elements.fecha.value = iso(weekStart);
+  document.getElementById('catSel').onchange = e => document.getElementById('sensChk').checked = SENSIBLES.includes(e.target.value);
+  af.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const l = { id:uid(), fecha:af.elements.fecha.value, campo:af.elements.campo.value.trim(), sector:af.elements.sector.value.trim(), categoria:af.elements.categoria.value,
+      descripcion:af.elements.descripcion.value.trim(), monto:Number(af.elements.monto.value), moneda:af.elements.moneda.value, montoReal:null,
+      sensible:af.elements.sensible.checked, estado:'Planificada', ejemplo:false };
+    S.labores.push(l); guardar();
+    weekStart = mondayOf(parseISO(l.fecha)); refrescarCampos(); renderAll();
+    af.elements.descripcion.value=''; af.elements.monto.value=''; af.elements.sector.value='';
+  });
+  const lf = document.getElementById('logForm'); lf.elements.fecha.value = iso(new Date());
+  lf.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const w = EXT.wx[lf.elements.fecha.value];
+    S.bitacora.push({ id:uid(), ts:new Date().toISOString(), fecha:lf.elements.fecha.value, tipo:lf.elements.tipo.value, motivo:lf.elements.motivo.value,
+      detalle:lf.elements.detalle.value.trim(), quien:lf.elements.quien.value.trim(), laborId:null, laborTxt:null, clima: w?{p:w.p,pp:w.pp,w:w.w}:null, anulada:null });
+    guardar(); lf.elements.detalle.value=''; renderLog();
+  });
+
+  document.getElementById('prevW').onclick = () => { weekStart = addDays(weekStart,-7); renderAll(); };
+  document.getElementById('nextW').onclick = () => { weekStart = addDays(weekStart,7); renderAll(); };
+  document.getElementById('todayW').onclick = () => { weekStart = mondayOf(new Date()); renderAll(); };
+  ['fCampo','fEstado'].forEach(id => document.getElementById(id).onchange = renderAll);
+  document.getElementById('fTxt').oninput = renderAll;
+  document.getElementById('uLluvia').onchange = e => { S.cfg.uLluvia = Number(e.target.value)||0; guardar(); renderAll(); };
+  document.getElementById('uViento').onchange = e => { S.cfg.uViento = Number(e.target.value)||0; guardar(); renderAll(); };
+  document.getElementById('mesBase').onchange = e => { S.cfg.mesBase = Number(e.target.value); guardar(); renderBudget(); };
+  ['lTipo','lMotivo'].forEach(id => document.getElementById(id).onchange = renderLog);
+  document.getElementById('lTxt').oninput = renderLog;
+  document.getElementById('refresh').onclick = actualizarTodo;
+  document.getElementById('lugarBtn').onclick = async () => {
+    const q = document.getElementById('lugarIn').value.trim(); if(!q) return;
+    try{ S.cfg.lugar = await buscarLugar(q); guardar(); renderStatus(true); await cargarClima(); renderAll(); }
+    catch(e){ toastErr(`Búsqueda de localidad: ${e.message}`); }
+  };
+  document.getElementById('expLog').onclick = () => {
+    const cols = ['fecha','tipo','motivo','laborTxt','detalle','quien','lluvia_mm','prob_lluvia_pct','viento_kmh','registrado','anulada'];
+    const filas = S.bitacora.map(e => [e.fecha,e.tipo,e.motivo,e.laborTxt||'',e.detalle,e.quien,e.clima?.p ?? '',e.clima?.pp ?? '',e.clima?.w ?? '',e.ts,e.anulada?`Sí: ${e.anulada.motivo}`:'']
+      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'));
+    descargar('libro_de_campo_lircay.csv', '﻿' + [cols.join(';'), ...filas].join('\n'), 'text/csv');
+  };
+  document.getElementById('expJson').onclick = () => descargar(`respaldo_planificador_lircay_${iso(new Date())}.json`, JSON.stringify(S,null,1), 'application/json');
+  document.getElementById('impJson').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    try{ const j = JSON.parse(await f.text()); if(!Array.isArray(j.labores) || !Array.isArray(j.bitacora)) throw new Error('formato no reconocido');
+      S = j; guardar(); refrescarCampos(); init2(); await cargarClima(); renderAll(); }
+    catch(err){ toastErr(`Respaldo: ${err.message}`); }
+    e.target.value = '';
+  };
+  document.getElementById('clearEj').onclick = () => {
+    if(!confirm('¿Quitar las labores de ejemplo? Las labores que agregaste y el libro de campo se mantienen.')) return;
+    S.labores = S.labores.filter(l => !l.ejemplo); guardar(); refrescarCampos(); renderAll();
+  };
+}
+function init2(){
+  document.getElementById('mesBase').value = S.cfg.mesBase;
+  document.getElementById('uLluvia').value = S.cfg.uLluvia;
+  document.getElementById('uViento').value = S.cfg.uViento;
+  document.getElementById('lugarIn').value = S.cfg.lugar.name;
+}
+
+init(); renderFoot(); renderAll(); actualizarTodo();
+</script>
+</body>
+</html>
