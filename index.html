@@ -60,6 +60,9 @@
   .tag.risk{background:var(--red-2);color:var(--red)}
   .tag.ej{background:#efefef;color:#666}
   .tag.cat{background:var(--blue-2);color:var(--blue)}
+  .tag.heat{background:#fde4d0;color:#9a4512}
+  .tag.frost{background:#dfe9f7;color:#264f86}
+  .dhead .tag{margin-top:4px}
   .empty{color:var(--muted);font-size:12px;font-style:italic}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:900px){.grid2{grid-template-columns:1fr}}
@@ -132,15 +135,35 @@
       <label>Umbral viento (km/h)
         <input id="uViento" type="number" min="0" step="1" style="width:90px">
       </label>
+      <label>Umbral calor (°C máx.)
+        <input id="uCalor" type="number" step="0.5" style="width:90px">
+      </label>
+      <label>Umbral helada (°C mín.)
+        <input id="uHelada" type="number" step="0.5" style="width:90px">
+      </label>
       <button class="ghost" id="refresh">↻ Actualizar datos</button>
     </div>
-    <p class="note">Las labores marcadas como <em>sensibles al clima</em> (aplicaciones, herbicidas, control de sierpes) se alertan cuando el pronóstico supera los umbrales. Los umbrales son referenciales y se ajustan según criterio técnico y etiqueta del producto.</p>
+    <p class="note">Las labores marcadas como <em>sensibles al clima</em> (aplicaciones, herbicidas, control de sierpes) se alertan cuando el pronóstico supera los umbrales de lluvia o viento. Además, cada día se marca con <em>calor</em> si la máxima llega al umbral (riesgo de golpe de sol y estrés hídrico) o con <em>helada</em> si la mínima baja del umbral (riesgo en brotación y floración). Los umbrales son referenciales y se ajustan según criterio técnico y etiqueta del producto.</p>
   </section>
 
   <!-- Tablero semanal -->
   <section>
     <h2>Semana planificada</h2>
     <div class="board" id="board"></div>
+  </section>
+
+  <!-- Riego -->
+  <section class="panel">
+    <h2>Riego: balance hídrico de la semana</h2>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:8px">
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Coeficiente de cultivo (Kc)
+        <input id="kc" type="number" min="0.1" max="1.5" step="0.05" style="width:90px">
+      </label>
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Eficiencia del riego (%)
+        <input id="efic" type="number" min="50" max="100" step="1" style="width:90px">
+      </label>
+    </div>
+    <div id="riego"></div>
   </section>
 
   <section class="grid2">
@@ -279,11 +302,15 @@ function semilla(){
       L('2026-12-19','Huerto Orgánico','HO19','Monitoreo','Monitoreo de plagas y estado sanitario',60000,'CLP'),
     ],
     bitacora:[],
-    cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7 }
+    cfg:{ lugar:{name:'Pelarco', admin1:'Región del Maule', lat:-35.38442, lon:-71.44508}, uLluvia:2, uViento:15, mesBase:7, ...CFG_NUEVA }
   };
 }
+// Parámetros agregados después de la primera versión: se completan también en datos ya guardados o respaldos antiguos.
+// Kc 1,00 y eficiencia 90% (goteo) son SUPUESTOS referenciales: se ajustan con el asesor según estado del huerto.
+const CFG_NUEVA = { uCalor:32, uHelada:0, kc:1, efic:90 };
+function conDefaults(s){ s.cfg = { ...CFG_NUEVA, ...s.cfg }; return s; }
 function cargar(){
-  try{ const s = localStorage.getItem(STORE_KEY); if(s) return JSON.parse(s); }catch(e){ /* almacenamiento no disponible */ }
+  try{ const s = localStorage.getItem(STORE_KEY); if(s) return conDefaults(JSON.parse(s)); }catch(e){ /* almacenamiento no disponible */ }
   return semilla();
 }
 let S = cargar();
@@ -314,13 +341,13 @@ async function cargarIndicadores(){
 async function cargarClima(){
   EXT.wxErr = null; const {lat,lon} = S.cfg.lugar;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`+
-    `&daily=precipitation_sum,precipitation_probability_max,wind_speed_10m_max,temperature_2m_max,temperature_2m_min`+
+    `&daily=precipitation_sum,precipitation_probability_max,wind_speed_10m_max,temperature_2m_max,temperature_2m_min,et0_fao_evapotranspiration`+
     `&timezone=America%2FSantiago&past_days=30&forecast_days=16`;
   try{
     const j = await getJSON(url);
     if(!j.daily?.time) throw new Error('respuesta sin datos diarios');
     const d = j.daily, m = {};
-    d.time.forEach((t,i) => m[t] = { p:d.precipitation_sum[i], pp:d.precipitation_probability_max[i], w:d.wind_speed_10m_max[i], tmax:d.temperature_2m_max[i], tmin:d.temperature_2m_min[i] });
+    d.time.forEach((t,i) => m[t] = { p:d.precipitation_sum[i], pp:d.precipitation_probability_max[i], w:d.wind_speed_10m_max[i], tmax:d.temperature_2m_max[i], tmin:d.temperature_2m_min[i], et0:d.et0_fao_evapotranspiration?.[i] ?? null });
     EXT.wx = m; EXT.wxTs = new Date(); EXT.wxDesde = d.time[0]; EXT.wxHasta = d.time[d.time.length-1];
   }catch(e){ EXT.wxErr = e.message; }
 }
@@ -358,6 +385,10 @@ function riesgoClima(fecha){
   if(w.w != null && w.w >= S.cfg.uViento) motivos.push(`viento ${fmtNum(w.w,0)} km/h`);
   return motivos.length ? motivos.join(' y ') : null;
 }
+function alertaTemp(fecha){
+  const w = EXT.wx[fecha]; if(!w) return {calor:false, helada:false};
+  return { calor: w.tmax != null && w.tmax >= S.cfg.uCalor, helada: w.tmin != null && w.tmin <= S.cfg.uHelada };
+}
 function laboresSemana(){
   const desde = iso(weekStart), hasta = iso(addDays(weekStart,6));
   const fc = document.getElementById('fCampo').value, fe = document.getElementById('fEstado').value;
@@ -391,6 +422,9 @@ function renderKPIs(){
   const sem = laboresSemana();
   const riesgos = sem.filter(l => l.sensible && l.estado==='Planificada' && riesgoClima(l.fecha)).length;
   k.push({lbl:'Labores con riesgo climático', val:String(riesgos), src:`de ${sem.length} labores visibles en la semana`});
+  const diasSem = [...Array(7)].map((_,i) => iso(addDays(weekStart,i)));
+  const nCalor = diasSem.filter(f => alertaTemp(f).calor).length, nHelada = diasSem.filter(f => alertaTemp(f).helada).length;
+  k.push({lbl:'Días con calor / helada', val:`${nCalor} / ${nHelada}`, src:`máx. ≥ ${fmtNum(S.cfg.uCalor,1)} °C · mín. ≤ ${fmtNum(S.cfg.uHelada,1)} °C`});
   document.getElementById('kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lbl">${esc(x.lbl)}</div><div class="val">${esc(x.val)}</div><div class="src">${esc(x.src)}</div></div>`).join('');
 }
 function renderStatus(cargando=false){
@@ -409,8 +443,10 @@ function renderBoard(){
   const sem = laboresSemana(), hoyS = iso(new Date());
   let html = '';
   for(let i=0;i<7;i++){
-    const f = iso(addDays(weekStart,i)), w = EXT.wx[f], r = riesgoClima(f);
-    const wx = w ? `<div class="wx ${r?'bad':''}">🌧 ${fmtNum(w.p,1)} mm (${w.pp ?? '—'}%) · 💨 ${fmtNum(w.w,0)} km/h · 🌡 ${fmtNum(w.tmin,0)}–${fmtNum(w.tmax,0)}°</div>`
+    const f = iso(addDays(weekStart,i)), w = EXT.wx[f], r = riesgoClima(f), a = alertaTemp(f);
+    const wx = w ? `<div class="wx ${r?'bad':''}">🌧 ${fmtNum(w.p,1)} mm (${w.pp ?? '—'}%) · 💨 ${fmtNum(w.w,0)} km/h · 🌡 ${fmtNum(w.tmin,0)}–${fmtNum(w.tmax,0)}°</div>` +
+                   (a.calor ? `<span class="tag heat" title="Máxima sobre el umbral: riesgo de golpe de sol y mayor demanda de riego">🔥 Calor ${fmtNum(w.tmax,1)}°</span>` : '') +
+                   (a.helada ? `<span class="tag frost" title="Mínima bajo el umbral: riesgo de daño por helada">❄ Helada ${fmtNum(w.tmin,1)}°</span>` : '')
                  : `<div class="wx">${EXT.wxErr ? 'Clima no disponible' : 'Fuera del rango del pronóstico'}</div>`;
     const ls = sem.filter(l => l.fecha === f);
     html += `<div class="day ${f===hoyS?'today':''}"><div class="dhead"><div class="dname">${DIAS[i]} ${fechaCorta(f).slice(0,5)}</div>${wx}</div><div class="dbody">` +
@@ -464,6 +500,32 @@ function renderBudget(){
   </tbody></table>
   <p class="note">Útil cuando el presupuesto de la temporada se armó en pesos de un mes anterior: muestra cuánto vale hoy ese mismo presupuesto según la inflación.</p>`;
 }
+function renderRiego(){
+  const box = document.getElementById('riego');
+  if(EXT.wxErr){ box.innerHTML = '<div class="err-box">Sin datos de Open-Meteo: no es posible calcular el balance hídrico.</div>'; return; }
+  const kc = Number(S.cfg.kc), ef = Number(S.cfg.efic)/100;
+  let sEt0=0, sEtc=0, sP=0, n=0, filas='';
+  for(let i=0;i<7;i++){
+    const f = iso(addDays(weekStart,i)), w = EXT.wx[f];
+    if(!w || w.et0==null){ filas += `<tr><td>${DIAS[i]} ${fechaCorta(f).slice(0,5)}</td><td class="n" colspan="4">Fuera del rango del pronóstico</td></tr>`; continue; }
+    const etc = w.et0*kc; n++; sEt0 += w.et0; sEtc += etc; sP += (w.p||0);
+    filas += `<tr><td>${DIAS[i]} ${fechaCorta(f).slice(0,5)}</td><td class="n">${fmtNum(w.et0,1)}</td><td class="n">${fmtNum(etc,1)}</td><td class="n">${fmtNum(w.p,1)}</td><td class="n">${fmtNum(etc-(w.p||0),1)}</td></tr>`;
+  }
+  if(!n){ box.innerHTML = '<p class="empty">La semana visible está fuera del rango del pronóstico (30 días atrás a 16 días adelante).</p>'; return; }
+  const deficit = Math.max(sEtc - sP, 0), bruta = ef>0 ? deficit/ef : null;
+  box.innerHTML = `<div class="grid2">
+    <table><thead><tr><th>Día</th><th class="n">ET0 (mm)</th><th class="n">ETc = ET0 × Kc</th><th class="n">Lluvia (mm)</th><th class="n">Balance (mm)</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td>Semana${n<7?` (${n} días con dato)`:''}</td><td class="n">${fmtNum(sEt0,1)}</td><td class="n">${fmtNum(sEtc,1)}</td><td class="n">${fmtNum(sP,1)}</td><td class="n">${fmtNum(sEtc-sP,1)}</td></tr></tbody></table>
+    <div>
+      <table><tbody>
+        <tr><td>Consumo estimado del huerto (ETc)</td><td class="n">${fmtNum(sEtc,1)} mm</td></tr>
+        <tr><td>Lluvia pronosticada</td><td class="n">− ${fmtNum(sP,1)} mm</td></tr>
+        <tr><td>Déficit neto a reponer con riego</td><td class="n">${fmtNum(deficit,1)} mm</td></tr>
+        <tr class="tot"><td>Riego bruto sugerido (eficiencia ${fmtNum(S.cfg.efic,0)}%)</td><td class="n">${fmtNum(bruta,1)} mm ≈ ${fmtNum(bruta*10,0)} m³/ha</td></tr>
+      </tbody></table>
+      <p class="note">ET0 (evapotranspiración de referencia FAO) viene de Open-Meteo para ${esc(S.cfg.lugar.name)}. El Kc y la eficiencia son <b>supuestos referenciales</b> editables. Por simplicidad se considera aprovechable toda la lluvia de la semana; con lluvias intensas parte escurre, así que el déficit real puede ser mayor. 1 mm = 10 m³/ha. Sirve para contrastar con las horas de riego programadas, no reemplaza la medición de humedad de suelo.</p>
+    </div></div>`;
+}
 function renderLog(){
   const ft = document.getElementById('lTipo').value, fm = document.getElementById('lMotivo').value;
   const tx = document.getElementById('lTxt').value.trim().toLowerCase();
@@ -475,7 +537,7 @@ function renderLog(){
       <div class="h"><span><b>${esc(e.tipo)}</b> · ${esc(e.motivo)} · ${fechaCorta(e.fecha)}</span><span>${esc(e.quien)}</span></div>
       ${e.laborTxt?`<div class="m note">Labor: ${esc(e.laborTxt)}</div>`:''}
       <div class="b">${esc(e.detalle)}</div>
-      ${e.clima?`<div class="note">Clima registrado (Open-Meteo): ${fmtNum(e.clima.p,1)} mm, prob. ${e.clima.pp ?? '—'}%, viento ${fmtNum(e.clima.w,0)} km/h</div>`:''}
+      ${e.clima?`<div class="note">Clima registrado (Open-Meteo): ${fmtNum(e.clima.p,1)} mm, prob. ${e.clima.pp ?? '—'}%, viento ${fmtNum(e.clima.w,0)} km/h${e.clima.tmax!=null?`, temp. ${fmtNum(e.clima.tmin,0)}–${fmtNum(e.clima.tmax,0)} °C`:''}</div>`:''}
       <div class="note">Registrado ${new Date(e.ts).toLocaleString('es-CL')}</div>
       ${e.anulada?`<div class="note"><b>Anulado</b> el ${new Date(e.anulada.ts).toLocaleString('es-CL')}: ${esc(e.anulada.motivo)}</div>`
         :`<button class="small ghost" style="margin-top:4px" onclick="anular('${e.id}')">Anular</button>`}
@@ -488,7 +550,7 @@ function renderFoot(){
     UTM e IPC 2026 extraídos por web scraping de la <a href="https://www.sii.cl/valores_y_fechas/utm/utm2026.htm" target="_blank" rel="noopener">tabla publicada por el SII</a> (IPC elaborado por el INE).</p>
     <p>Las labores precargadas son <b>de ejemplo</b>, basadas en labores habituales de Lircay; sus montos son referenciales y no provienen de facturas. Prototipo académico — Laboratorio 1, Inteligencia Artificial para la Gestión, MBA Universidad de Talca. Autora: Rosario Alcaíno.</p>`;
 }
-function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderBudget(); renderLog(); }
+function renderAll(){ renderStatus(); renderKPIs(); renderBoard(); renderRiego(); renderBudget(); renderLog(); }
 
 /* ============================================================
    Acciones
@@ -520,7 +582,7 @@ document.getElementById('dlgForm').addEventListener('submit', ev => {
   const entrada = { id:uid(), ts:new Date().toISOString(), fecha:l.fecha, laborId:l.id,
     laborTxt:`${l.descripcion} — ${l.campo} ${l.sector||''}`.trim(),
     tipo: nuevo==='Reprogramada' ? 'Cambio' : 'No cumplimiento', motivo:f.elements.motivo.value,
-    detalle: f.elements.detalle.value.trim(), quien: f.elements.quien.value.trim(), clima: w ? {p:w.p, pp:w.pp, w:w.w} : null, anulada:null };
+    detalle: f.elements.detalle.value.trim(), quien: f.elements.quien.value.trim(), clima: w ? {p:w.p, pp:w.pp, w:w.w, tmin:w.tmin, tmax:w.tmax} : null, anulada:null };
   if(nuevo==='Reprogramada'){
     entrada.detalle = `Reprogramada del ${fechaCorta(l.fecha)} al ${fechaCorta(f.elements.nuevaFecha.value)}. ${entrada.detalle}`;
     l.fecha = f.elements.nuevaFecha.value; l.estado = 'Planificada';
@@ -582,7 +644,7 @@ function init(){
     ev.preventDefault();
     const w = EXT.wx[lf.elements.fecha.value];
     S.bitacora.push({ id:uid(), ts:new Date().toISOString(), fecha:lf.elements.fecha.value, tipo:lf.elements.tipo.value, motivo:lf.elements.motivo.value,
-      detalle:lf.elements.detalle.value.trim(), quien:lf.elements.quien.value.trim(), laborId:null, laborTxt:null, clima: w?{p:w.p,pp:w.pp,w:w.w}:null, anulada:null });
+      detalle:lf.elements.detalle.value.trim(), quien:lf.elements.quien.value.trim(), laborId:null, laborTxt:null, clima: w?{p:w.p,pp:w.pp,w:w.w,tmin:w.tmin,tmax:w.tmax}:null, anulada:null });
     guardar(); lf.elements.detalle.value=''; renderLog();
   });
 
@@ -593,6 +655,10 @@ function init(){
   document.getElementById('fTxt').oninput = renderAll;
   document.getElementById('uLluvia').onchange = e => { S.cfg.uLluvia = Number(e.target.value)||0; guardar(); renderAll(); };
   document.getElementById('uViento').onchange = e => { S.cfg.uViento = Number(e.target.value)||0; guardar(); renderAll(); };
+  document.getElementById('uCalor').onchange = e => { const v = Number(e.target.value); S.cfg.uCalor = e.target.value==='' || isNaN(v) ? CFG_NUEVA.uCalor : v; e.target.value = S.cfg.uCalor; guardar(); renderAll(); };
+  document.getElementById('uHelada').onchange = e => { const v = Number(e.target.value); S.cfg.uHelada = e.target.value==='' || isNaN(v) ? CFG_NUEVA.uHelada : v; e.target.value = S.cfg.uHelada; guardar(); renderAll(); };
+  document.getElementById('kc').onchange = e => { const v = Number(e.target.value); S.cfg.kc = v>0 ? v : CFG_NUEVA.kc; e.target.value = S.cfg.kc; guardar(); renderRiego(); };
+  document.getElementById('efic').onchange = e => { const v = Number(e.target.value); S.cfg.efic = v>0 && v<=100 ? v : CFG_NUEVA.efic; e.target.value = S.cfg.efic; guardar(); renderRiego(); };
   document.getElementById('mesBase').onchange = e => { S.cfg.mesBase = Number(e.target.value); guardar(); renderBudget(); };
   ['lTipo','lMotivo'].forEach(id => document.getElementById(id).onchange = renderLog);
   document.getElementById('lTxt').oninput = renderLog;
@@ -603,8 +669,8 @@ function init(){
     catch(e){ toastErr(`Búsqueda de localidad: ${e.message}`); }
   };
   document.getElementById('expLog').onclick = () => {
-    const cols = ['fecha','tipo','motivo','laborTxt','detalle','quien','lluvia_mm','prob_lluvia_pct','viento_kmh','registrado','anulada'];
-    const filas = S.bitacora.map(e => [e.fecha,e.tipo,e.motivo,e.laborTxt||'',e.detalle,e.quien,e.clima?.p ?? '',e.clima?.pp ?? '',e.clima?.w ?? '',e.ts,e.anulada?`Sí: ${e.anulada.motivo}`:'']
+    const cols = ['fecha','tipo','motivo','laborTxt','detalle','quien','lluvia_mm','prob_lluvia_pct','viento_kmh','temp_min_c','temp_max_c','registrado','anulada'];
+    const filas = S.bitacora.map(e => [e.fecha,e.tipo,e.motivo,e.laborTxt||'',e.detalle,e.quien,e.clima?.p ?? '',e.clima?.pp ?? '',e.clima?.w ?? '',e.clima?.tmin ?? '',e.clima?.tmax ?? '',e.ts,e.anulada?`Sí: ${e.anulada.motivo}`:'']
       .map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'));
     descargar('libro_de_campo_lircay.csv', '﻿' + [cols.join(';'), ...filas].join('\n'), 'text/csv');
   };
@@ -612,7 +678,7 @@ function init(){
   document.getElementById('impJson').onchange = async e => {
     const f = e.target.files[0]; if(!f) return;
     try{ const j = JSON.parse(await f.text()); if(!Array.isArray(j.labores) || !Array.isArray(j.bitacora)) throw new Error('formato no reconocido');
-      S = j; guardar(); refrescarCampos(); init2(); await cargarClima(); renderAll(); }
+      S = conDefaults(j); guardar(); refrescarCampos(); init2(); await cargarClima(); renderAll(); }
     catch(err){ toastErr(`Respaldo: ${err.message}`); }
     e.target.value = '';
   };
@@ -625,10 +691,14 @@ function init2(){
   document.getElementById('mesBase').value = S.cfg.mesBase;
   document.getElementById('uLluvia').value = S.cfg.uLluvia;
   document.getElementById('uViento').value = S.cfg.uViento;
+  document.getElementById('uCalor').value = S.cfg.uCalor;
+  document.getElementById('uHelada').value = S.cfg.uHelada;
+  document.getElementById('kc').value = S.cfg.kc;
+  document.getElementById('efic').value = S.cfg.efic;
   document.getElementById('lugarIn').value = S.cfg.lugar.name;
 }
 
-init(); renderFoot(); renderAll(); actualizarTodo();
+init(); init2(); renderFoot(); renderAll(); actualizarTodo();
 </script>
 </body>
 </html>

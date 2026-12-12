@@ -4,6 +4,8 @@ Prototipo del Laboratorio 1 (Inteligencia Artificial para la Gestión, MBA Unive
 
 Planificador semanal de labores agrícolas que:
 - muestra el pronóstico de cada día y alerta las labores sensibles al clima (API Open-Meteo),
+- marca los días con calor (máxima sobre el umbral) o helada (mínima bajo el umbral),
+- calcula el balance hídrico de la semana con la evapotranspiración de referencia (ET0 de Open-Meteo) para estimar el riego a reponer,
 - proyecta el presupuesto semanal en pesos, convirtiendo UF y dólar (API mindicador.cl) y reajustando por IPC (tabla del SII obtenida por web scraping),
 - funciona como libro de campo: cuando una labor no se cumple o se reprograma, pide el motivo y lo deja registrado con el clima de ese día.
 
@@ -32,7 +34,8 @@ Ninguna fuente usa credenciales, así que no hay claves que esconder.
 2. Revisar que los tres indicadores de estado (mindicador.cl, Open-Meteo, Tabla SII) estén en verde con la hora de consulta.
 3. Comparar la UF y el dólar con mindicador.cl, y el pronóstico con open-meteo.com.
 4. Cambiar el estado de una labor a "No cumplida" o "Reprogramada": debe pedir el motivo y aparecer en el libro de campo.
-5. Probar filtros (campo, estado, búsqueda), umbrales de lluvia y viento, y la búsqueda de otra localidad (por ejemplo "Talca").
+5. Probar filtros (campo, estado, búsqueda), umbrales de lluvia, viento, calor y helada, y la búsqueda de otra localidad (por ejemplo "Talca").
+6. En "Riego: balance hídrico de la semana", cambiar el Kc o la eficiencia y ver cómo cambia el riego sugerido.
 
 Si una API no responde, la aplicación lo indica en rojo con un botón "Reintentar" y sigue funcionando con el resto.
 
@@ -50,4 +53,5 @@ Nota: al abrir `index.html` con doble clic (file://) la tabla del SII no carga, 
 - Los datos se guardan en el navegador de quien usa la app (localStorage): no se comparten entre personas ni equipos, salvo con el respaldo JSON.
 - Las labores precargadas y sus montos son de ejemplo.
 - El pronóstico corresponde a un punto (Pelarco), no a cada cuartel.
-- Los umbrales de lluvia y viento son referenciales.
+- Los umbrales de lluvia, viento, calor (32 °C) y helada (0 °C) son referenciales.
+- El balance hídrico usa supuestos editables: Kc 1,00 y eficiencia de riego 90%. Considera aprovechable toda la lluvia de la semana (con lluvias intensas parte escurre) y no reemplaza la medición de humedad de suelo.
