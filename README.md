@@ -12,6 +12,11 @@ Planificador semanal de labores agrícolas que:
 
 Un selector "Ver montos en" muestra todo en pesos o en dólares: los montos del planificador se pasan a USD al dólar observado del día y los del presupuesto a pesos al TC del presupuesto.
 
+Arriba hay un resumen de la semana (cumplimiento, labores con riesgo climático, días de calor o helada, riego sugerido y pendientes abiertos) y una franja con UF, dólar, UTM e IPC. Lo de uso diario queda a la vista y lo de consulta (tablas de detalle, libro de campo, ajustes, carga de datos) va en secciones plegables que se abren con un clic.
+
+- **Registro rápido del día**: se elige el día y se marca el avance de cada labor con un toque (0, 25, 50, 75 o ✓ 100%), o "No se hizo" / "Otra fecha", que piden el motivo para el libro de campo. Funciona bien en el celular.
+- **Gráficos interactivos** (al pasar el mouse o tocar muestran el detalle): cumplimiento a la fecha por semana, con meta opcional (clic en una columna lleva a esa semana); gasto acumulado de la temporada, presupuesto contra proyección, separando lo real de lo proyectado; y desviación proyectada al cierre por grupo o por las 10 cuentas con más desviación. Cada gráfico tiene su tabla de detalle.
+
 La app tiene tres pestañas:
 
 - **Planificación y libro de campo** (operación): tablero semanal, avance (%) de cada labor (al llegar a 100% queda cumplida), cumplimiento por semana (avance promedio de lo programado y de lo que ya debía estar hecho, con cumplidas, parciales, no cumplidas y reprogramadas que salieron de la semana), cumplimiento del plan (% cumplido, parciales, no cumplidas, atrasadas, reprogramaciones y días perdidos por clima, por semana, mes o temporada y por campo), motivos de no cumplimiento ordenados de mayor a menor, riego y libro de campo.
