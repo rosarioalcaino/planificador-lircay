@@ -192,6 +192,9 @@
       <label class="note" style="display:flex;flex-direction:column;gap:3px">Período
         <select id="cPer"><option value="semana">Semana visible</option><option value="mes">Mes de la semana visible</option><option value="temporada">Temporada completa</option></select>
       </label>
+      <label class="note" style="display:flex;flex-direction:column;gap:3px">Ponderar el avance
+        <select id="ponderar"><option value="costo">Por costo de la labor</option><option value="labor">Cada labor igual</option></select>
+      </label>
       <span class="note">Usa el filtro de campo de arriba. Se miden las labores con fecha hasta hoy (las futuras todavía no se pueden cumplir).</span>
     </div>
     <div id="cumpl"></div>
@@ -626,7 +629,7 @@ function renderKPIs(){
   }
   const sem = laboresSemana(), av = statsAvance(sem);
   k.push({lbl:'Cumplimiento de la semana', val: av.avanceVenc == null ? '—' : fmtNum(av.avanceVenc,0)+'%',
-          src: av.n ? `avance a la fecha de ${av.nVenc} de ${av.n} labores · semana completa ${fmtNum(av.avance,0)}%` : 'sin labores en la semana'});
+          src: av.n ? `${S.cfg.ponderar === 'labor' ? 'por labor' : 'ponderado por costo'} · ${av.nVenc} de ${av.n} labores ya vencidas · semana completa ${fmtNum(av.avance,0)}%${av.sinCosto ? ` · ${av.sinCosto} sin costo` : ''}` : 'sin labores en la semana'});
   const riesgos =sem.filter(l => l.sensible && l.estado==='Planificada' && riesgoClima(l.fecha)).length;
   k.push({lbl:'Labores con riesgo climático', val:String(riesgos), src:`de ${sem.length} labores visibles en la semana`});
   const diasSem = [...Array(7)].map((_,i) => iso(addDays(weekStart,i)));
@@ -695,10 +698,19 @@ function setAvance(id, v){
   guardar(); renderAll();
 }
 // Cumplimiento de un conjunto de labores (por ejemplo, una semana)
+// Por costo: cada labor pesa según su costo presupuestado en pesos (una labor de $1.000.000 pesa 10 veces una de $100.000).
+// Las labores sin costo (por ejemplo, importadas de AgroTT sin monto) no pesan; si ninguna del grupo tiene costo, se cuenta cada labor igual.
+const pesoLabor = l => { if(l.sinCosto) return 0; const p = aCLP(l.monto, l.moneda); return p > 0 ? p : 0; };
 function statsAvance(ls){
-  const hoyS = iso(new Date()), venc = ls.filter(l => l.fecha <= hoyS);
-  const prom = xs => xs.length ? xs.reduce((a,l) => a + avPct(l), 0) / xs.length : null;
-  return { n:ls.length, nVenc:venc.length, avance:prom(ls), avanceVenc:prom(venc), esperado: ls.length ? venc.length/ls.length*100 : null };
+  const hoyS = iso(new Date()), venc = ls.filter(l => l.fecha <= hoyS), porCosto = S.cfg.ponderar !== 'labor';
+  const prom = xs => {
+    if(!xs.length) return { v:null, igual:false, sinCosto:0 };
+    const w = xs.map(l => porCosto ? pesoLabor(l) : 1), tw = w.reduce((a,b) => a+b, 0);
+    if(!tw) return { v: xs.reduce((a,l) => a + avPct(l), 0) / xs.length, igual:true, sinCosto:xs.length };
+    return { v: xs.reduce((a,l,i) => a + avPct(l)*w[i], 0) / tw, igual:!porCosto, sinCosto: porCosto ? w.filter(x => !x).length : 0 };
+  };
+  const t = prom(ls), v = prom(venc);
+  return { n:ls.length, nVenc:venc.length, avance:t.v, avanceVenc:v.v, sinCosto:t.sinCosto, igual:t.igual && porCosto };
 }
 function renderBudget(){
   const sem = laboresSemana(), porCat = {};
@@ -850,12 +862,12 @@ function tablaSemanas(fc){
     const barra = cumpl == null ? '' : `<span class="bar-track" style="display:inline-block;width:70px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;margin-left:6px"><span class="bar-fill" style="display:block;height:8px;width:${cumpl}%"></span></span>`;
     return `<tr class="${k === visS ? 'sem-vis' : ''}"><td style="white-space:nowrap"><button class="small ghost" style="white-space:nowrap" onclick="irSemana('${k}')" title="Ver esta semana en el tablero">${fechaCorta(k).slice(0,5)} – ${fechaCorta(fin).slice(0,5)}</button>${enCurso ? ' <span class="note">en curso</span>' : ''}</td>
       <td class="n">${a.n}</td><td class="n">${st('Cumplida')}</td><td class="n">${st('Parcial')}</td><td class="n">${st('No cumplida')}</td><td class="n">${fuera}</td>
-      <td class="n">${a.avance == null ? '—' : fmtNum(a.avance,0)+'%'}</td>
+      <td class="n">${a.avance == null ? '—' : fmtNum(a.avance,0)+'%'}${a.sinCosto ? ` <span class="note" title="${a.sinCosto} labor(es) sin costo: no pesan${a.igual ? '; como ninguna tiene costo, se cuenta cada labor igual' : ''}">*</span>` : ''}</td>
       <td class="n" style="white-space:nowrap">${cumpl == null ? '<span class="note">sin labores vencidas</span>' : fmtNum(cumpl,0)+'%'}${barra}</td></tr>`;
   }).join('');
   return `<h2 style="font-size:13px;margin-top:16px">Cumplimiento por semana${fc ? ` (${esc(fc)})` : ''}</h2>
     <div style="overflow-x:auto;max-width:100%"><table style="min-width:600px"><thead><tr><th>Semana</th><th class="n">Programadas</th><th class="n">Cumplidas</th><th class="n">Parciales</th><th class="n">No cumplidas</th><th class="n">Reprogramadas fuera</th><th class="n">Avance semana</th><th class="n">Cumplimiento a la fecha</th></tr></thead><tbody>${filas}</tbody></table></div>
-    <p class="note"><b>Avance semana</b>: promedio del avance (%) de todas las labores programadas en la semana; una cumplida cuenta 100%. <b>Cumplimiento a la fecha</b>: el mismo promedio, pero solo de las labores cuya fecha ya llegó (lo que debería estar hecho). Cada labor pesa lo mismo. Una labor reprogramada pasa a la semana de su nueva fecha; la columna "Reprogramadas fuera" cuenta las que salieron de cada semana.</p>`;
+    <p class="note"><b>Avance semana</b>: promedio del avance (%) de las labores programadas en la semana; una cumplida cuenta 100%. <b>Cumplimiento a la fecha</b>: el mismo promedio, pero solo de las labores cuya fecha ya llegó (lo que debería estar hecho). ${S.cfg.ponderar === 'labor' ? 'Cada labor pesa lo mismo.' : 'Cada labor pesa según su costo presupuestado: avanzar en una aplicación de $1.000.000 mueve el indicador 10 veces más que una labor de $100.000. Las labores sin costo no pesan (marcadas con *); si en una semana ninguna tiene costo, se cuenta cada labor igual.'} Una labor reprogramada pasa a la semana de su nueva fecha; la columna "Reprogramadas fuera" cuenta las que salieron de cada semana.</p>`;
 }
 function irSemana(k){ weekStart = parseISO(k); renderAll(); document.getElementById('board').scrollIntoView({behavior:'smooth'}); }
 
@@ -1366,6 +1378,8 @@ function init(){
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
   mostrarTab({ '#presupuesto':'ppto', '#pendientes':'pend' }[location.hash] || 'plan');
   document.getElementById('cPer').onchange = renderCumpl;
+  document.getElementById('ponderar').value = S.cfg.ponderar || 'costo';
+  document.getElementById('ponderar').onchange = e => { S.cfg.ponderar = e.target.value; guardar(); renderKPIs(); renderCumpl(); };
   document.getElementById('pCat').onchange = renderCierre;
   document.getElementById('soloMov').onchange = renderCierre;
   document.getElementById('eTipo').onchange = renderPptoGrid;
